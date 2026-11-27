@@ -2,6 +2,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm';
 
 const C = window.MOODIT_CONFIG || {};
+const t = (window.MOODIT_I18N && window.MOODIT_I18N.t) || ((k) => k);
 const $ = (s) => document.querySelector(s);
 const h = (t, a = {}, ...kids) => {
   const e = document.createElement(t);
@@ -24,9 +25,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_VIDEO = 50 * 1024 * 1024;
 
 const show = (id) => { for (const v of ['setup', 'login', 'home', 'board']) $('#' + v).hidden = v !== id; };
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2800); }
+function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2800); }
 function note(m) { const n = $('#note'); n.textContent = m || ''; n.hidden = !m; }
-const errText = (e) => (e && (e.message || e.error_description)) || 'Jokin meni pieleen, yritä uudelleen.';
+const errText = (e) => (e && (e.message || e.error_description)) || t('err.generic');
 
 if (!C.supabaseUrl || !C.anonKey || C.supabaseUrl.includes('OMA-PROJEKTI')) {
   show('setup');
@@ -49,10 +50,10 @@ async function resolveNames(ids) {
   for (const i of need) names[i] = '';
   for (const p of data || []) names[p.id] = p.name || '';
 }
-const nm = (i) => (i && i === me ? 'sinä' : names[i] || 'joku');
+const nm = (i) => (i && i === me ? t('you') : names[i] || t('someone'));
 
 /* ---------- dialogi ---------- */
-function ask(title, body, okText = 'OK', { cancel = 'Peruuta', danger = false } = {}) {
+function ask(title, body, okText = t('ok'), { cancel = t('cancel'), danger = false } = {}) {
   return new Promise((res) => {
     const d = $('#dlg');
     $('#dtitle').textContent = title;
@@ -99,7 +100,7 @@ async function verify() {
   $('#verify').disabled = true;
   const { error } = await sb.auth.verifyOtp({ email: loginEmail, token, type: 'email' });
   $('#verify').disabled = false;
-  if (error) $('#login-err').textContent = 'Koodi ei kelpaa tai on vanhentunut. Tarkista koodi tai lähetä uusi.';
+  if (error) $('#login-err').textContent = t('login.badCode');
 }
 $('#again').addEventListener('click', () => { $('#step-email').hidden = false; $('#step-code').hidden = true; $('#login-err').textContent = ''; });
 if (C.google) {
@@ -116,13 +117,13 @@ function showLogin() {
 
 $('#me').addEventListener('click', async () => {
   const inp = h('input', { type: 'text', maxlength: '60', value: myName, autocomplete: 'nickname' });
-  const out = h('button', { type: 'button', class: 'btn', onclick: async () => { closeDialog(); await sb.auth.signOut(); } }, 'Kirjaudu ulos');
-  if (!(await ask('Profiili', [h('p', { class: 'muted' }, 'Nimi näkyy kavereille korttien ja taulujen tekijänä.'), inp, out], 'Tallenna'))) return;
+  const out = h('button', { type: 'button', class: 'btn', onclick: async () => { closeDialog(); await sb.auth.signOut(); } }, t('profile.logout'));
+  if (!(await ask(t('profile.title'), [h('p', { class: 'muted' }, t('profile.text')), inp, out], t('save')))) return;
   const v = inp.value.trim().slice(0, 60);
   if (v && v !== myName) {
     const { error } = await sb.from('profiles').update({ name: v }).eq('id', me);
     if (error) return toast(errText(error));
-    myName = v; names[me] = v; setAvatar(); toast('Nimi tallennettu ✓');
+    myName = v; names[me] = v; setAvatar(); toast(t('profile.saved'));
   }
 });
 function setAvatar() { $('#me').textContent = (myName || '?').trim().charAt(0).toUpperCase() || '?'; }
@@ -130,7 +131,7 @@ function setAvatar() { $('#me').textContent = (myName || '?').trim().charAt(0).t
 /* ---------- galleria ---------- */
 async function loadBoards() {
   const { data, error } = await sb.rpc('editable_boards');
-  if (error) { $('#grid').replaceChildren(h('p', { class: 'empty' }, 'Tauluja ei saatu ladattua: ' + errText(error))); return; }
+  if (error) { $('#grid').replaceChildren(h('p', { class: 'empty' }, t('home.loadErr') + errText(error))); return; }
   boards = data || [];
   await resolveNames(boards.map((b) => b.owner));
   if (!cur) renderHome();
@@ -140,25 +141,25 @@ function renderHome() {
     const pv = (Array.isArray(b.preview) ? b.preview : []).slice(0, 4);
     const mos = h('div', { class: 'mos' + (pv.length === 1 ? ' one' : ''), style: pv.length ? '' : 'background:' + okHex(b.color) },
       pv.map((p) => (p.k === 'img' && httpsOnly(p.s) ? h('img', { src: p.s, alt: '', loading: 'lazy' }) : h('div', { style: 'background:' + okHex(p.c) }))));
-    return h('a', { class: 'tile', href: '#b-' + b.id }, mos, h('b', {}, String(b.title || 'Nimetön')),
-      h('small', {}, (b.owner === me ? 'Oma taulu' : 'Tekijä: ' + nm(b.owner)) + (b.is_public ? ' · julkinen' : '')));
+    return h('a', { class: 'tile', href: '#b-' + b.id }, mos, h('b', {}, String(b.title || t('untitled'))),
+      h('small', {}, (b.owner === me ? t('home.own') : t('home.by') + nm(b.owner)) + (b.is_public ? t('home.public') : '')));
   });
-  $('#grid').replaceChildren(h('button', { class: 'tile new', onclick: newBoard }, '+ Uusi taulu'), ...tiles);
-  if (!boards.length) $('#grid').append(h('p', { class: 'empty' }, 'Ei vielä tauluja. Tee ensimmäinen tai pyydä kaverilta kutsulinkki.'));
+  $('#grid').replaceChildren(h('button', { class: 'tile new', onclick: newBoard }, t('top.new')), ...tiles);
+  if (!boards.length) $('#grid').append(h('p', { class: 'empty' }, t('home.empty')));
 }
 async function newBoard() {
   let col = BOARD[Math.floor(Math.random() * BOARD.length)];
-  const inp = h('input', { type: 'text', placeholder: 'Esim. Kesämökin sisustus', maxlength: '120' });
-  if (!(await ask('Uusi taulu', [inp, chips(BOARD, col, (c) => (col = c))], 'Luo taulu'))) return;
-  const { data, error } = await sb.from('boards').insert({ title: inp.value.trim() || 'Nimetön taulu', color: col, owner: me }).select('id').single();
+  const inp = h('input', { type: 'text', placeholder: t('new.ph'), maxlength: '120' });
+  if (!(await ask(t('new.title'), [inp, chips(BOARD, col, (c) => (col = c))], t('new.create')))) return;
+  const { data, error } = await sb.from('boards').insert({ title: inp.value.trim() || t('untitledBoard'), color: col, owner: me }).select('id').single();
   if (error) return toast(errText(error));
   location.hash = 'b-' + data.id;
 }
 $('#new-board').addEventListener('click', newBoard);
 function subscribeList() {
   if (chList) return;
-  let t = 0;
-  const reload = () => { clearTimeout(t); t = setTimeout(loadBoards, 300); };
+  let tm = 0;
+  const reload = () => { clearTimeout(tm); tm = setTimeout(loadBoards, 300); };
   chList = sb.channel('boards-list')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'boards' }, reload)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'board_members' }, reload)
@@ -172,8 +173,8 @@ async function openBoard(id) {
   const { data: b, error } = await sb.from('boards').select('id,title,owner,is_public,color').eq('id', id).maybeSingle();
   if (error || !b) {
     cur = null;
-    if (!me) { note('Kirjaudu sisään nähdäksesi tämän taulun.'); try { sessionStorage.setItem('moodit-after', '#b-' + id); } catch {} location.hash = ''; showLogin(); return; }
-    toast('Taulua ei löytynyt tai sinulla ei ole siihen pääsyä.'); location.hash = ''; return;
+    if (!me) { note(t('board.loginToView')); try { sessionStorage.setItem('moodit-after', '#b-' + id); } catch {} location.hash = ''; showLogin(); return; }
+    toast(t('board.notFound')); location.hash = ''; return;
   }
   cur = b;
   isOwner = !!me && b.owner === me;
@@ -185,7 +186,7 @@ async function openBoard(id) {
   show('board');
   setBoardChrome();
   const { data: rows, error: e2 } = await sb.from('items').select('*').eq('board_id', id);
-  if (e2) { note('Taulun sisältöä ei saatu ladattua: ' + errText(e2)); return; }
+  if (e2) { note(t('board.loadErr') + errText(e2)); return; }
   for (const r of rows || []) items.set(r.id, r);
   await resolveNames([...items.values()].map((v) => v.created_by));
   drawItems();
@@ -198,29 +199,29 @@ async function openBoard(id) {
     })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'items' }, (p) => { if (p.old && items.has(p.old.id)) { items.delete(p.old.id); drawItems(); } })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'boards', filter: 'id=eq.' + id }, (p) => {
-      if (p.eventType === 'DELETE') { toast('Taulu poistettiin.'); location.hash = ''; return; }
+      if (p.eventType === 'DELETE') { toast(t('board.deleted')); location.hash = ''; return; }
       cur = { ...cur, ...p.new }; setBoardChrome();
     })
     .subscribe();
 }
 function closeBoardChannel() { if (chBoard) { sb.removeChannel(chBoard); chBoard = null; } }
 function setBoardChrome() {
-  const t = $('#title');
-  t.hidden = false;
-  if (document.activeElement !== t) t.value = cur ? String(cur.title || '') : '';
-  t.readOnly = !canEdit;
+  const ti = $('#title');
+  ti.hidden = false;
+  if (document.activeElement !== ti) ti.value = cur ? String(cur.title || '') : '';
+  ti.readOnly = !canEdit;
   $('#tools').hidden = !canEdit;
   $('#share').hidden = !me || !canEdit && !isOwner;
   $('#new-board').hidden = true;
   $('#login-btn').hidden = !!me;
-  if (!me) note(cur?.is_public ? 'Katselet julkista taulua. Kirjaudu sisään tehdäksesi omia tauluja.' : '');
-  else if (!canEdit) note('Voit katsella tätä taulua. Pyydä tekijältä kutsulinkki, niin voit lisätä juttuja.');
+  if (!me) note(cur?.is_public ? t('board.publicView') : '');
+  else if (!canEdit) note(t('board.viewOnly'));
   else note('');
   document.title = (cur?.title ? cur.title + ' – ' : '') + 'MOODIT';
 }
 $('#title').addEventListener('change', async (e) => {
   if (!cur || !canEdit) return;
-  const v = e.target.value.trim().slice(0, 120) || 'Nimetön taulu';
+  const v = e.target.value.trim().slice(0, 120) || t('untitledBoard');
   const { error } = await sb.from('boards').update({ title: v }).eq('id', cur.id);
   if (error) toast(errText(error));
 });
@@ -233,17 +234,17 @@ $('#share').addEventListener('click', async () => {
   const { data: inv } = await sb.from('board_invites').select('code').eq('board_id', cur.id).maybeSingle();
   const invUrl = inv ? base + '#join-' + inv.code : '';
   const invInput = h('input', { type: 'text', readonly: true, value: invUrl, onfocus: (e) => e.target.select() });
-  const copy = (v) => navigator.clipboard.writeText(v).then(() => toast('Linkki kopioitu ✓'), () => toast('Kopioi linkki kentästä.'));
+  const copy = (v) => navigator.clipboard.writeText(v).then(() => toast(t('share.copied')), () => toast(t('share.copyManual')));
   const body = [
-    h('h4', {}, 'Kutsu muokkaamaan'),
-    h('p', { class: 'muted' }, 'Kuka tahansa tällä linkillä voi liittyä tauluun ja lisätä siihen juttuja.'),
+    h('h4', {}, t('share.invite')),
+    h('p', { class: 'muted' }, t('share.inviteText')),
     invInput,
-    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn pri', onclick: () => copy(invInput.value) }, 'Kopioi kutsulinkki'),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn pri', onclick: () => copy(invInput.value) }, t('share.copy')),
       isOwner ? h('button', { type: 'button', class: 'btn', onclick: async () => {
         const { data, error } = await sb.rpc('reset_invite', { b: cur.id });
         if (error) return toast(errText(error));
-        invInput.value = base + '#join-' + data; toast('Vanha linkki ei enää toimi.');
-      } }, 'Vaihda linkki') : null),
+        invInput.value = base + '#join-' + data; toast(t('share.resetDone'));
+      } }, t('share.reset')) : null),
   ];
   if (isOwner) {
     const pub = h('input', { type: 'checkbox' }); pub.checked = !!cur.is_public;
@@ -254,31 +255,31 @@ $('#share').addEventListener('click', async () => {
       if (error) { pub.checked = !pub.checked; return toast(errText(error)); }
       cur.is_public = pub.checked; pubUrl.hidden = !pub.checked;
     });
-    body.push(h('h4', {}, 'Julkinen katselu'), h('label', { class: 'switch' }, pub, 'Kuka tahansa linkin saanut voi katsella (ei muokata)'), pubUrl);
+    body.push(h('h4', {}, t('share.public')), h('label', { class: 'switch' }, pub, t('share.publicText')), pubUrl);
   }
   const { data: mem } = await sb.from('board_members').select('user_id,role').eq('board_id', cur.id);
   await resolveNames([cur.owner, ...(mem || []).map((m) => m.user_id)]);
-  const list = h('div', {}, h('div', { class: 'mem' }, h('span', {}, nm(cur.owner) + ' (omistaja)')));
+  const list = h('div', {}, h('div', { class: 'mem' }, h('span', {}, nm(cur.owner) + t('share.owner'))));
   for (const m of mem || []) {
     const row = h('div', { class: 'mem' }, h('span', {}, nm(m.user_id)));
     if (isOwner) row.append(h('button', { type: 'button', class: 'btn danger', onclick: async () => {
       const { error } = await sb.from('board_members').delete().eq('board_id', cur.id).eq('user_id', m.user_id);
       if (error) return toast(errText(error)); row.remove();
-    } }, 'Poista'));
+    } }, t('share.remove')));
     list.append(row);
   }
-  body.push(h('h4', {}, 'Mukana'), list);
-  if (isOwner) body.push(h('button', { type: 'button', class: 'btn danger', onclick: async () => { closeDialog(); deleteBoard(); } }, 'Poista taulu'));
+  body.push(h('h4', {}, t('share.members')), list);
+  if (isOwner) body.push(h('button', { type: 'button', class: 'btn danger', onclick: async () => { closeDialog(); deleteBoard(); } }, t('share.deleteBoard')));
   else body.push(h('button', { type: 'button', class: 'btn danger', onclick: async () => {
     closeDialog();
     const { error } = await sb.from('board_members').delete().eq('board_id', cur.id).eq('user_id', me);
-    if (error) return toast(errText(error)); toast('Poistuit taulusta.'); location.hash = '';
-  } }, 'Poistu taulusta'));
-  ask('Jaa “' + String(cur.title || '') + '”', body, '', { cancel: 'Sulje' });
+    if (error) return toast(errText(error)); toast(t('share.left')); location.hash = '';
+  } }, t('share.leave')));
+  ask(t('share.title', String(cur.title || '')), body, '', { cancel: t('close') });
 });
 async function deleteBoard() {
   if (!cur || !isOwner) return;
-  if (!(await ask('Poistetaanko “' + String(cur.title || '') + '”?', [h('p', { class: 'muted' }, 'Taulu ja sen kaikki jutut poistuvat kaikilta. Tätä ei voi perua.')], 'Poista', { danger: true }))) return;
+  if (!(await ask(t('del.title', String(cur.title || '')), [h('p', { class: 'muted' }, t('del.text'))], t('del.ok'), { danger: true }))) return;
   const { error } = await sb.from('boards').delete().eq('id', cur.id);
   if (error) return toast(errText(error));
   location.hash = '';
@@ -287,7 +288,7 @@ async function deleteBoard() {
 /* ---------- kortit ---------- */
 const q = new Map();
 function serial(id, fn) {
-  const p = (q.get(id) || Promise.resolve()).then(fn).then((r) => { if (r && r.error) throw r.error; }).catch((e) => toast('Tallennus ei onnistunut: ' + errText(e)));
+  const p = (q.get(id) || Promise.resolve()).then(fn).then((r) => { if (r && r.error) throw r.error; }).catch((e) => toast(t('save.err') + errText(e)));
   q.set(id, p);
   return p;
 }
@@ -311,7 +312,7 @@ async function addItem(type, data, w = 240) {
   const row = { id, board_id: cur.id, type, ...spot(), w, z: Date.now(), data, created_by: me };
   items.set(id, row); drawItems();
   const { error } = await sb.from('items').insert({ id, board_id: row.board_id, type, x: row.x, y: row.y, w, z: row.z, data });
-  if (error) { items.delete(id); drawItems(); toast('Lisäys ei onnistunut: ' + errText(error)); }
+  if (error) { items.delete(id); drawItems(); toast(t('add.err') + errText(error)); }
 }
 function removeItem(id) { items.delete(id); drawItems(); serial(id, () => sb.from('items').delete().eq('id', id)); }
 
@@ -329,7 +330,7 @@ function drawItems() {
     el.style.zIndex = i + 1; // ei siirretä elementtejä: video jatkaa toistoa
   });
   const hint = cv.querySelector('.hint');
-  if (!items.size && !hint) cv.append(h('p', { class: 'hint' }, canEdit ? 'Tyhjä taulu. Pudota tänne ensimmäinen fiilis – tai lisää lappu, kuva tai väri alhaalta.' : 'Taululla ei ole vielä mitään.'));
+  if (!items.size && !hint) cv.append(h('p', { class: 'hint' }, canEdit ? t('board.emptyEdit') : t('board.emptyView')));
   if (items.size && hint) hint.remove();
 }
 
@@ -339,12 +340,12 @@ function itemEl(d) {
   const el = h('div', { class: 'it n-' + d.type + (canEdit ? ' ed' : ''), style: `left:${+d.x || 0}px;top:${+d.y || 0}px;width:${w}px`, tabindex: '0' });
   if (canEdit) {
     const bar = h('div', { class: 'bar' });
-    if (d.type === 'note') bar.append(h('button', { title: 'Vaihda väri', 'aria-label': 'Vaihda väri', onclick: (e) => { e.stopPropagation(); const i = (NOTE.indexOf(D.bg) + 1) % NOTE.length; save(id, { bg: NOTE[i] }); drawItems(); } }, h('span', { class: 'swatch' })));
-    bar.append(h('button', { title: 'Tuo eteen', 'aria-label': 'Tuo eteen', onclick: (e) => { e.stopPropagation(); save(id, { z: Date.now() }); drawItems(); } }, '↑'));
-    bar.append(h('button', { title: 'Poista', 'aria-label': 'Poista', onclick: (e) => { e.stopPropagation(); removeItem(id); } }, '✕'));
+    if (d.type === 'note') bar.append(h('button', { title: t('item.color'), 'aria-label': t('item.color'), onclick: (e) => { e.stopPropagation(); const i = (NOTE.indexOf(D.bg) + 1) % NOTE.length; save(id, { bg: NOTE[i] }); drawItems(); } }, h('span', { class: 'swatch' })));
+    bar.append(h('button', { title: t('item.front'), 'aria-label': t('item.front'), onclick: (e) => { e.stopPropagation(); save(id, { z: Date.now() }); drawItems(); } }, '↑'));
+    bar.append(h('button', { title: t('item.delete'), 'aria-label': t('item.delete'), onclick: (e) => { e.stopPropagation(); removeItem(id); } }, '✕'));
     el.append(bar);
   }
-  el.append(h('div', { class: 'who' }, 'Lisännyt ' + nm(d.created_by)));
+  el.append(h('div', { class: 'who' }, t('item.addedBy', nm(d.created_by))));
   const editable = (tag, cls, val, field, ph) => {
     const e = h(tag, { class: cls, 'data-ph': ph || '' });
     e.textContent = String(val || '');
@@ -355,21 +356,21 @@ function itemEl(d) {
     }
     return e;
   };
-  const capPh = canEdit ? 'Tuplaklikkaa lisätäksesi kuvatekstin' : '';
+  const capPh = canEdit ? t('item.capPh') : '';
   if (d.type === 'note') { el.style.background = okHex(D.bg || NOTE[0]); el.append(h('div', { class: 'tape' }), editable('div', '', D.text, 'text')); }
   else if (d.type === 'image') {
     const s = httpsOnly(D.src);
-    el.append(s ? h('img', { src: s, alt: String(D.cap || 'Kuva'), draggable: 'false', loading: 'lazy' }) : h('div', { class: 'vph' }), editable('div', 'cap', D.cap, 'cap', capPh));
+    el.append(s ? h('img', { src: s, alt: String(D.cap || t('item.image')), draggable: 'false', loading: 'lazy' }) : h('div', { class: 'vph' }), editable('div', 'cap', D.cap, 'cap', capPh));
   } else if (d.type === 'video') {
     const s = httpsOnly(D.src), ps = httpsOnly(D.poster), u = httpsOnly(D.url);
     const box = h('div', { class: 'vbox' });
     if (s) {
       const v = h('video', { src: s, loop: true, autoplay: true, playsinline: true, preload: 'metadata' }); v.muted = true;
-      box.append(v, h('button', { class: 'snd', type: 'button', 'aria-label': 'Ääni päälle tai pois', onpointerdown: (e) => e.stopPropagation(),
-        onclick: (e) => { e.stopPropagation(); v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); e.currentTarget.textContent = v.muted ? 'Ääni' : 'Mykistä'; } }, 'Ääni'));
+      box.append(v, h('button', { class: 'snd', type: 'button', 'aria-label': t('item.soundAria'), onpointerdown: (e) => e.stopPropagation(),
+        onclick: (e) => { e.stopPropagation(); v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); e.currentTarget.textContent = v.muted ? t('item.sound') : t('item.mute'); } }, t('item.sound')));
     } else box.append(ps ? h('img', { src: ps, alt: '', draggable: 'false', loading: 'lazy' }) : h('div', { class: 'vph' }), h('span', { class: 'play' }));
     el.append(box);
-    if (u) { let host = ''; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch {} el.append(h('a', { class: 'vsrc', href: u, target: '_blank', rel: 'noopener', onpointerdown: (e) => e.stopPropagation() }, (s ? 'Lähde: ' : 'Katso video: ') + host)); }
+    if (u) { let host = ''; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch {} el.append(h('a', { class: 'vsrc', href: u, target: '_blank', rel: 'noopener', onpointerdown: (e) => e.stopPropagation() }, (s ? t('item.source') : t('item.watch')) + host)); }
     el.append(editable('div', 'cap', D.cap, 'cap', capPh));
   } else if (d.type === 'color') {
     const c = okHex(D.c);
@@ -379,18 +380,18 @@ function itemEl(d) {
     el.append(/^https?:\/\//.test(u) ? h('a', { href: u, target: '_blank', rel: 'noopener', onpointerdown: (e) => e.stopPropagation() }, String(D.title || host || u)) : h('b', {}, String(D.title || u)), h('small', {}, host));
   } else if (d.type === 'todo') {
     const list = Array.isArray(D.list) ? D.list : [];
-    el.append(editable('h4', '', D.title || 'Lista', 'title'), ...list.map((t, i) => {
-      const cb = h('input', { type: 'checkbox', disabled: !canEdit }); cb.checked = !!t.done;
+    el.append(editable('h4', '', D.title || t('item.list'), 'title'), ...list.map((row, i) => {
+      const cb = h('input', { type: 'checkbox', disabled: !canEdit }); cb.checked = !!row.done;
       cb.addEventListener('change', () => { save(id, { list: list.map((x, j) => (j === i ? { t: x.t, done: cb.checked } : x)) }); drawItems(); });
-      return h('label', { onpointerdown: (e) => e.stopPropagation() }, cb, h('span', { class: t.done ? 'done' : '' }, String(t.t || '')));
+      return h('label', { onpointerdown: (e) => e.stopPropagation() }, cb, h('span', { class: row.done ? 'done' : '' }, String(row.t || '')));
     }));
     if (canEdit) {
-      const inp = h('input', { placeholder: '+ Lisää kohta', 'aria-label': 'Lisää kohta', onpointerdown: (e) => e.stopPropagation(), onfocus: () => busy.add(id), onblur: () => busy.delete(id) });
+      const inp = h('input', { placeholder: t('item.addRow'), 'aria-label': t('item.addRowAria'), onpointerdown: (e) => e.stopPropagation(), onfocus: () => busy.add(id), onblur: () => busy.delete(id) });
       el.append(h('form', { onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (!v) return; inp.value = ''; busy.delete(id); save(id, { list: [...list, { t: v.slice(0, 300), done: false }] }); drawItems(); setTimeout(() => els.get(id)?.querySelector('form input')?.focus(), 0); } }, inp));
     }
   }
   if (canEdit) {
-    const rs = h('div', { class: 'rs', title: 'Muuta kokoa' });
+    const rs = h('div', { class: 'rs', title: t('item.resize') });
     el.append(rs);
     rs.addEventListener('pointerdown', (e) => resize(e, id, el));
     el.addEventListener('pointerdown', (e) => drag(e, id, el));
@@ -416,11 +417,11 @@ function drag(e, id, el) {
 }
 function resize(e, id, el) {
   e.stopPropagation(); e.preventDefault();
-  const sx = e.clientX, ow = el.offsetWidth, t = e.target;
-  t.setPointerCapture(e.pointerId); busy.add(id);
+  const sx = e.clientX, ow = el.offsetWidth, tg = e.target;
+  tg.setPointerCapture(e.pointerId); busy.add(id);
   const mv = (ev) => { el.style.width = Math.max(120, Math.min(900, ow + ev.clientX - sx)) + 'px'; };
-  const up = () => { t.removeEventListener('pointermove', mv); t.removeEventListener('pointerup', up); busy.delete(id); save(id, { w: el.offsetWidth }); el._js = sig(items.get(id)); };
-  t.addEventListener('pointermove', mv); t.addEventListener('pointerup', up);
+  const up = () => { tg.removeEventListener('pointermove', mv); tg.removeEventListener('pointerup', up); busy.delete(id); save(id, { w: el.offsetWidth }); el._js = sig(items.get(id)); };
+  tg.addEventListener('pointermove', mv); tg.addEventListener('pointerup', up);
 }
 
 /* ---------- tiedostot ---------- */
@@ -433,7 +434,7 @@ function shrink(file, max) {
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(u); c.toBlob((b) => (b ? res(b) : rej()), 'image/jpeg', 0.86);
     };
-    img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Kuvaa ei voitu lukea')); };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(new Error(t('file.readErr'))); };
     img.src = u;
   });
 }
@@ -444,56 +445,56 @@ async function upload(blob, ext, type) {
   return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
 }
 async function addFiles(files) {
-  if (!canEdit) return toast('Voit vain katsella tätä taulua.');
+  if (!canEdit) return toast(t('file.viewOnly'));
   for (const f of files) {
     try {
       if (f.type.startsWith('video/')) {
-        if (f.size > MAX_VIDEO) { toast('Video on liian iso (yli 50 Mt).'); continue; }
-        toast('Ladataan videota…');
+        if (f.size > MAX_VIDEO) { toast(t('file.videoBig')); continue; }
+        toast(t('file.loadingVideo'));
         const ext = f.type.includes('webm') ? 'webm' : f.type.includes('quicktime') ? 'mov' : 'mp4';
         await addItem('video', { src: await upload(f, ext, f.type), cap: '' }, 320);
       } else if (f.type.startsWith('image/')) {
-        toast('Ladataan kuvaa…');
+        toast(t('file.loadingImage'));
         const keep = f.type === 'image/gif' && f.size < 10 * 1024 * 1024;
         const src = keep ? await upload(f, 'gif', 'image/gif') : await upload(await shrink(f, 1600), 'jpg', 'image/jpeg');
         await addItem('image', { src, cap: '' }, 280);
       }
-    } catch (e) { toast('Tiedostoa ei saatu tallennettua: ' + errText(e)); }
+    } catch (e) { toast(t('file.err') + errText(e)); }
   }
 }
 
 /* ---------- työkalut ---------- */
 async function tool(k) {
   if (!canEdit) return;
-  if (k === 'note') addItem('note', { text: 'Tuplaklikkaa kirjoittaaksesi', bg: NOTE[Math.floor(Math.random() * 5)] }, 220);
+  if (k === 'note') addItem('note', { text: t('note.default'), bg: NOTE[Math.floor(Math.random() * 5)] }, 220);
   else if (k === 'image') $('#file').click();
   else if (k === 'color') {
     const pick = h('input', { type: 'color', value: '#ff5a36', style: 'width:100%;height:56px;border:0;background:none' });
-    const nmI = h('input', { type: 'text', placeholder: 'Nimi (valinnainen)', maxlength: '40' });
-    if (await ask('Lisää väri', [pick, nmI], 'Lisää')) addItem('color', { c: okHex(pick.value), name: nmI.value.trim() }, 180);
+    const nmI = h('input', { type: 'text', placeholder: t('color.name'), maxlength: '40' });
+    if (await ask(t('color.title'), [pick, nmI], t('add'))) addItem('color', { c: okHex(pick.value), name: nmI.value.trim() }, 180);
   } else if (k === 'link') {
     const u = h('input', { type: 'url', placeholder: 'https://…', required: true });
-    const t = h('input', { type: 'text', placeholder: 'Otsikko (valinnainen)', maxlength: '120' });
-    if (await ask('Lisää linkki', [u, t], 'Lisää')) { let url = u.value.trim(); if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url; if (url) addItem('link', { url, title: t.value.trim() }, 260); }
-  } else if (k === 'todo') addItem('todo', { title: 'Lista', list: [] }, 240);
+    const tt = h('input', { type: 'text', placeholder: t('link.titlePh'), maxlength: '120' });
+    if (await ask(t('link.title'), [u, tt], t('add'))) { let url = u.value.trim(); if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url; if (url) addItem('link', { url, title: tt.value.trim() }, 260); }
+  } else if (k === 'todo') addItem('todo', { title: t('item.list'), list: [] }, 240);
   else if (k === 'paste') pasteDialog();
 }
 function pasteDialog() {
-  const box = h('div', { class: 'pbox', contenteditable: 'true', role: 'textbox', 'aria-label': 'Liitä kuva tähän' });
+  const box = h('div', { class: 'pbox', contenteditable: 'true', role: 'textbox', 'aria-label': t('paste.box'), 'data-ph': t('paste.box') });
   box.addEventListener('paste', (e) => {
     e.preventDefault(); e.stopPropagation();
     const fs = [...(e.clipboardData?.files || [])].filter((f) => /^(image|video)\//.test(f.type));
-    const t = e.clipboardData?.getData('text')?.trim();
+    const txt = e.clipboardData?.getData('text')?.trim();
     if (fs.length) { closeDialog(); addFiles(fs); }
-    else if (t && /^https?:\/\/\S+$/.test(t)) { closeDialog(); addItem('link', { url: t, title: '' }, 260); }
-    else { box.textContent = ''; toast('Leikepöydällä ei ole kuvaa. Kopioi kuva ensin.'); }
+    else if (txt && /^https?:\/\/\S+$/.test(txt)) { closeDialog(); addItem('link', { url: txt, title: '' }, 260); }
+    else { box.textContent = ''; toast(t('paste.noImage')); }
   });
   box.addEventListener('beforeinput', (e) => { if (e.inputType !== 'insertFromPaste') e.preventDefault(); });
   const how = h('div', { class: 'how' },
-    h('b', {}, 'Helpoin tapa'), h('p', {}, 'Asenna MOODIT-selainlaajennus: kuvien ja videoiden päälle tulee Tallenna-nappi.'),
-    h('b', {}, 'Tietokoneella'), h('p', {}, 'Klikkaa kuvaa hiiren oikealla → ”Kopioi kuva” ja paina taululla Ctrl+V (⌘V).'),
-    h('b', {}, 'Puhelimella'), h('p', {}, 'Paina kuvaa pitkään → ”Kopioi”, sitten alla olevaa laatikkoa pitkään → ”Liitä”.'));
-  ask('Tallenna kuva netistä', [how, box], '', { cancel: 'Sulje' });
+    h('b', {}, t('paste.h1')), h('p', {}, t('paste.p1')),
+    h('b', {}, t('paste.h2')), h('p', {}, t('paste.p2')),
+    h('b', {}, t('paste.h3')), h('p', {}, t('paste.p3')));
+  ask(t('paste.title'), [how, box], '', { cancel: t('close') });
   setTimeout(() => box.focus(), 40);
 }
 $('#tools').addEventListener('click', (e) => { const b = e.target.closest('[data-add]'); if (b) tool(b.dataset.add); });
@@ -517,10 +518,10 @@ addEventListener('paste', (e) => {
   if (!onBoard() || document.activeElement?.isContentEditable || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
   const fs = [...(e.clipboardData?.files || [])].filter((f) => /^(image|video)\//.test(f.type));
   if (fs.length) { e.preventDefault(); addFiles(fs); return; }
-  const t = e.clipboardData?.getData('text')?.trim();
-  if (!t) return;
-  if (/^https?:\/\/\S+$/.test(t)) addItem('link', { url: t, title: '' }, 260);
-  else addItem('note', { text: t.slice(0, 2000), bg: NOTE[0] }, 240);
+  const txt = e.clipboardData?.getData('text')?.trim();
+  if (!txt) return;
+  if (/^https?:\/\/\S+$/.test(txt)) addItem('link', { url: txt, title: '' }, 260);
+  else addItem('note', { text: txt.slice(0, 2000), bg: NOTE[0] }, 240);
 });
 
 /* ---------- reititys ---------- */
@@ -530,10 +531,10 @@ async function route() {
   const join = hash.match(/^#join-([0-9a-f]{8,64})$/i);
   const bm = hash.match(/^#b-([0-9a-f-]{36})$/i);
   if (join) {
-    if (!me) { try { sessionStorage.setItem('moodit-after', hash); } catch {} note('Kirjaudu sisään liittyäksesi tauluun.'); showLogin(); return; }
+    if (!me) { try { sessionStorage.setItem('moodit-after', hash); } catch {} note(t('join.login')); showLogin(); return; }
     const { data, error } = await sb.rpc('join_board', { invite: join[1] });
     if (error) { toast(errText(error)); location.hash = ''; return; }
-    toast('Liityit tauluun ✓');
+    toast(t('join.done'));
     location.hash = 'b-' + data;
     return;
   }

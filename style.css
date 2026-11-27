@@ -4,6 +4,7 @@
 --ink:light-dark(#141414,#f2f1ec);--mute:light-dark(#6b6a64,#a3a29b);--card:light-dark(#fff,#262624);
 --line:light-dark(#e3e1da,#363532);--acc:#ff5a36;--acc-ink:#141414;--acc-text:light-dark(#c4361a,#ff7a5c);
 --danger:light-dark(#c42b1c,#ff6b5e);--sh:0 1px 2px rgb(0 0 0/.08),0 6px 18px rgb(0 0 0/.08)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;overflow-x:clip}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -24,8 +25,13 @@ code{font-size:.92em;background:var(--table);padding:1px 5px;border-radius:5px}
 .btn:hover{filter:brightness(.96)}
 .btn:disabled{opacity:.55;cursor:default}
 .link{color:var(--acc-text);font-weight:700;padding:6px 0;text-decoration:underline;text-underline-offset:3px}
+.iconbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--ink);flex:none}
+.iconbtn:hover{background:var(--table)}
+.iconbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn.lang{font:700 13px/1 "DM Sans",sans-serif;letter-spacing:.02em;border:1.5px solid var(--line)}
+#theme-btn g{display:none}#theme-btn[data-mode=auto] .i-auto,#theme-btn[data-mode=dark] .i-dark,#theme-btn[data-mode=light] .i-light{display:inline}
 .avatar{width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--bg);font:800 16px Syne,sans-serif;flex:none}
-.note-bar{padding:10px max(3vw,14px);background:#fff2c6;color:#3d3300;font-size:14px}
+.note-bar{padding:10px max(3vw,14px);background:light-dark(#fff2c6,#3a3210);color:light-dark(#3d3300,#ffe9a8);font-size:14px}
 
 /* aloitus / kirjautuminen */
 .center{min-height:calc(100dvh - 60px);display:grid;place-items:center;padding:20px}
@@ -133,8 +139,8 @@ code{font-size:.92em;background:var(--table);padding:1px 5px;border-radius:5px}
 .switch input{width:20px;height:20px;accent-color:var(--acc)}
 .how{font-size:15px;color:var(--mute)}.how b{color:var(--ink);display:block}.how p{margin:2px 0 10px}
 .pbox{min-height:110px;border:2px dashed var(--acc);border-radius:12px;display:grid;place-items:center;color:var(--acc-text);font-weight:700;padding:12px;outline:none;caret-color:transparent}
-.pbox:empty::before{content:"Liitä kuva tähän"}
+.pbox:empty::before{content:attr(data-ph)}
 .toast{position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;display:none;max-width:calc(100vw - 32px)}
 .toast.on{display:block}
-@media(max-width:600px){#new-board{display:none}.top{gap:6px}.logo span{display:none}.crumb{font-size:17px}.btn{padding:0 12px}.tools button{min-width:54px}}
+@media(max-width:600px){#new-board{display:none}.top{gap:4px}.iconbtn{width:36px;height:36px}.logo span{display:none}.crumb{font-size:17px}.btn{padding:0 12px}.tools button{min-width:54px}}
 @media(prefers-reduced-motion:reduce){.tile{transition:none}}
