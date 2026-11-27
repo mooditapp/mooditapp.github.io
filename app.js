@@ -27,11 +27,32 @@ const MAX_VIDEO = 50 * 1024 * 1024;
 const show = (id) => { for (const v of ['setup', 'login', 'home', 'board']) $('#' + v).hidden = v !== id; };
 function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2800); }
 function note(m) { const n = $('#note'); n.textContent = m || ''; n.hidden = !m; }
-const errText = (e) => (e && (e.message || e.error_description)) || t('err.generic');
+// Palvelimen ja tietokannan virheet käännetään käyttäjän kielelle.
+const ERRS = [
+  [/Kutsulinkki ei ole voimassa/i, 'err.invite'],
+  [/Kirjaudu ensin/i, 'err.login'],
+  [/Vain omistaja voi vaihtaa kutsulinkin/i, 'err.ownerInvite'],
+  [/Vain taulun omistaja voi muuttaa/i, 'err.ownerOnly'],
+  [/only request this after (\d+) seconds?/i, 'err.wait'],
+  [/rate limit|too many requests/i, 'err.rateLimit'],
+  [/token has expired|otp.*(expired|invalid)|invalid.*(otp|token)/i, 'login.badCode'],
+  [/jwt expired|session.*(expired|missing|not found)|refresh token/i, 'err.session'],
+  [/row-level security|permission denied|not authorized|unauthorized/i, 'err.denied'],
+  [/failed to fetch|networkerror|load failed|network request failed/i, 'err.network'],
+  [/maximum allowed size|payload too large|too large/i, 'err.tooBig'],
+  [/mime type|file type/i, 'err.fileType'],
+  [/email.*(invalid|valid)|invalid.*email|unable to validate email/i, 'err.email'],
+  [/signups? not allowed|signup.*disabled/i, 'err.signup'],
+];
+const errText = (e) => {
+  const m = String((e && (e.message || e.error_description || e.msg)) || '');
+  for (const [re, k] of ERRS) { const x = m.match(re); if (x) return t(k, x[1] || ''); }
+  return m || t('err.generic');
+};
 
 if (!C.supabaseUrl || !C.anonKey || C.supabaseUrl.includes('OMA-PROJEKTI')) {
   show('setup');
-  throw new Error('MOODIT: config.js puuttuu');
+  throw new Error('MOODIT: config.js missing');
 }
 // Selainlaajennus lukee asetukset tästä.
 document.head.append(h('meta', { name: 'moodit-config', content: JSON.stringify({ supabaseUrl: C.supabaseUrl, anonKey: C.anonKey, site: location.origin + location.pathname }) }));

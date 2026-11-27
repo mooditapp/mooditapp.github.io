@@ -39,6 +39,20 @@
       'drop': 'Pudota kuvat ja videot tähän',
       'cancel': 'Peruuta', 'close': 'Sulje', 'ok': 'OK', 'add': 'Lisää', 'save': 'Tallenna',
       'err.generic': 'Jokin meni pieleen, yritä uudelleen.',
+      'err.invite': 'Kutsulinkki ei ole enää voimassa.',
+      'err.login': 'Kirjaudu ensin sisään.',
+      'err.ownerInvite': 'Vain taulun omistaja voi vaihtaa kutsulinkin.',
+      'err.ownerOnly': 'Vain taulun omistaja voi muuttaa tätä.',
+      'err.wait': 'Voit pyytää uuden linkin {0} sekunnin päästä.',
+      'err.rateLimit': 'Liian monta yritystä. Odota hetki ja yritä uudelleen.',
+      'err.session': 'Kirjautuminen vanheni. Kirjaudu uudelleen.',
+      'err.denied': 'Sinulla ei ole oikeutta tähän.',
+      'err.network': 'Palvelimeen ei saatu yhteyttä. Tarkista nettiyhteys ja yritä uudelleen.',
+      'err.tooBig': 'Tiedosto on liian iso.',
+      'err.fileType': 'Tätä tiedostotyyppiä ei voi tallentaa.',
+      'err.email': 'Tarkista sähköpostiosoite.',
+      'err.signup': 'Uusien tilien luonti on tällä hetkellä pois päältä.',
+      'meta.desc': 'MOODIT – yhteiset moodboardit kavereiden kanssa. Kerää kuvia, videoita, värejä ja lappuja samalle taululle.',
       'profile.title': 'Profiili',
       'profile.text': 'Nimi näkyy kavereille korttien ja taulujen tekijänä.',
       'profile.logout': 'Kirjaudu ulos',
@@ -136,6 +150,20 @@
       'drop': 'Drop images and videos here',
       'cancel': 'Cancel', 'close': 'Close', 'ok': 'OK', 'add': 'Add', 'save': 'Save',
       'err.generic': 'Something went wrong, please try again.',
+      'err.invite': 'This invite link is no longer valid.',
+      'err.login': 'Please sign in first.',
+      'err.ownerInvite': 'Only the board owner can reset the invite link.',
+      'err.ownerOnly': 'Only the board owner can change this.',
+      'err.wait': 'You can request a new link in {0} seconds.',
+      'err.rateLimit': 'Too many attempts. Wait a moment and try again.',
+      'err.session': 'Your session expired. Please sign in again.',
+      'err.denied': 'You don’t have permission to do that.',
+      'err.network': 'Could not reach the server. Check your connection and try again.',
+      'err.tooBig': 'The file is too large.',
+      'err.fileType': 'This file type can’t be saved.',
+      'err.email': 'Check the email address.',
+      'err.signup': 'Creating new accounts is turned off right now.',
+      'meta.desc': 'MOODIT – shared moodboards with friends. Collect images, videos, colors and notes on one board.',
       'profile.title': 'Profile',
       'profile.text': 'Your name is shown to friends on the cards and boards you add.',
       'profile.logout': 'Sign out',
@@ -227,6 +255,8 @@
   }
   document.addEventListener('DOMContentLoaded', function () {
     applyStatic();
+    var md = document.querySelector('meta[name=description]');
+    if (md) md.setAttribute('content', t('meta.desc'));
     applyTheme();
     var tb = document.getElementById('theme-btn');
     if (tb) tb.addEventListener('click', function () {
