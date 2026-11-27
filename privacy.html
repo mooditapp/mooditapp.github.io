@@ -53,6 +53,7 @@ html[lang=fi] [lang-block=fi],html[lang=en] [lang-block=en]{display:block}
 <h2>Selainlaajennus</h2>
 <ul>
 <li>Laajennus toimii vain, kun itse valitset <b>Tallenna</b> (kuvan päällä oleva nappi tai hiiren oikean painikkeen valikko). Silloin se lähettää MOODITiin valitsemasi kuvan tai videon, sivun osoitteen ja tarvittaessa sivun otsikon tai twiitin tekstin kuvatekstiksi.</li>
+<li>Kun tallennat videon Twitteristä/X:stä, laajennus hakee twiitin julkiset tiedot Twitterin upotuspalvelusta (cdn.syndication.twimg.com) ja lataa videotiedoston MOODITiin, jotta video säilyy taululla, vaikka twiitti poistettaisiin.</li>
 <li>Laajennus ei lue, tallenna tai lähetä selaushistoriaasi eikä muiden sivujen sisältöä.</li>
 <li>Laajennus tallentaa selaimeesi (chrome.storage) MOODIT-palvelun osoitteen, valitsemasi taulun, taululistasi ja kirjautumisavaimen, jotta tallennus toimii. Nämä poistuvat, kun kirjaudut ulos tai poistat laajennuksen.</li>
 <li>Laajennus tarvitsee pääsyn kaikille sivuille, jotta Tallenna-nappi voidaan näyttää millä tahansa sivulla ja valitsemasi kuva voidaan hakea sen alkuperäisestä osoitteesta.</li>
@@ -107,6 +108,7 @@ html[lang=fi] [lang-block=fi],html[lang=en] [lang-block=en]{display:block}
 <h2>Browser extension</h2>
 <ul>
 <li>The extension only acts when you choose <b>Save</b> (the button on top of an image or the right-click menu). It then sends the image or video you chose, the page address and, where relevant, the page title or tweet text as a caption to MOODIT.</li>
+<li>When you save a video from Twitter/X, the extension fetches the tweet’s public data from Twitter’s embed service (cdn.syndication.twimg.com) and copies the video file to MOODIT, so the video stays on your board even if the tweet is deleted.</li>
 <li>The extension does not read, store or send your browsing history or the content of other pages.</li>
 <li>The extension stores the MOODIT service address, your chosen board, your board list and a sign-in token in your browser (chrome.storage) so saving works. These are removed when you sign out or remove the extension.</li>
 <li>The extension needs access to all sites so the Save button can appear on any page and the image you choose can be fetched from its original address.</li>

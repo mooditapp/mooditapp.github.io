@@ -386,7 +386,7 @@ function itemEl(d) {
     const s = httpsOnly(D.src), ps = httpsOnly(D.poster), u = httpsOnly(D.url);
     const box = h('div', { class: 'vbox' });
     if (s) {
-      const v = h('video', { src: s, loop: true, autoplay: true, playsinline: true, preload: 'metadata' }); v.muted = true;
+      const v = h('video', { src: s, poster: ps || null, loop: true, autoplay: true, playsinline: true, preload: 'metadata' }); v.muted = true;
       box.append(v, h('button', { class: 'snd', type: 'button', 'aria-label': t('item.soundAria'), onpointerdown: (e) => e.stopPropagation(),
         onclick: (e) => { e.stopPropagation(); v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); e.currentTarget.textContent = v.muted ? t('item.sound') : t('item.mute'); } }, t('item.sound')));
     } else box.append(ps ? h('img', { src: ps, alt: '', draggable: 'false', loading: 'lazy' }) : h('div', { class: 'vph' }), h('span', { class: 'play' }));
