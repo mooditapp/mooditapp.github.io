@@ -55,6 +55,7 @@ code{font-size:.92em;background:var(--table);padding:1px 5px;border-radius:5px}
 .or{color:var(--mute);margin:6px 0 10px;font-size:14px}
 .google{background:var(--card);border:1.5px solid var(--line);min-width:220px}
 .fine{color:var(--mute);font-size:13px;margin-top:20px}
+.fine a{color:inherit}
 @media(max-width:760px){.hero{grid-template-columns:1fr}.hero-art{order:-1;max-width:420px}}
 
 /* galleria */
@@ -103,7 +104,7 @@ code{font-size:.92em;background:var(--table);padding:1px 5px;border-radius:5px}
 .snd{position:absolute;right:8px;bottom:8px;min-height:32px;padding:0 10px;border-radius:8px;background:rgb(20 20 20/.78);color:#fff;font-size:13px;font-weight:700}
 .vsrc{display:block;padding:6px 4px 0;font-size:14px;color:var(--acc-text);font-weight:700;overflow-wrap:anywhere}
 .n-color .sw{height:120px;border-radius:10px 10px 0 0}
-.n-color .lab{padding:8px 12px;font:700 15px/1.2 "DM Sans";display:flex;justify-content:space-between;gap:8px}
+.n-color .lab{padding:8px 12px;font:700 15px/1.2 "DM Sans";display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px}
 .n-color code{color:var(--mute);font-weight:500;background:none;padding:0}
 .n-link{padding:14px 16px;border-left:5px solid var(--acc)}
 .n-link a{color:var(--acc-text);font-weight:700;overflow-wrap:anywhere}
