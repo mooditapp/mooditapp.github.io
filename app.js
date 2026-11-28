@@ -160,8 +160,11 @@ async function loadBoards() {
 function renderHome() {
   const tiles = boards.map((b) => {
     const pv = (Array.isArray(b.preview) ? b.preview : []).slice(0, 4);
-    const mos = h('div', { class: 'mos' + (pv.length === 1 ? ' one' : ''), style: pv.length ? '' : 'background:' + okHex(b.color) },
-      pv.map((p) => (p.k === 'img' && httpsOnly(p.s) ? h('img', { src: p.s, alt: '', loading: 'lazy' }) : h('div', { style: 'background:' + okHex(p.c) }))));
+    const cov = httpsOnly(b.cover);
+    const mos = cov
+      ? h('div', { class: 'mos one cover' }, h('img', { src: cov, alt: '', loading: 'lazy' }))
+      : h('div', { class: 'mos' + (pv.length === 1 ? ' one' : ''), style: pv.length ? '' : 'background:' + okHex(b.color) },
+        pv.map((p) => (p.k === 'img' && httpsOnly(p.s) ? h('img', { src: p.s, alt: '', loading: 'lazy' }) : h('div', { style: 'background:' + okHex(p.c) }))));
     return h('a', { class: 'tile', href: '#b-' + b.id }, mos, h('b', {}, String(b.title || t('untitled'))),
       h('small', {}, (b.owner === me ? t('home.own') : t('home.by') + nm(b.owner)) + (b.is_public ? t('home.public') : '')));
   });
@@ -191,7 +194,7 @@ function subscribeList() {
 async function openBoard(id) {
   closeBoardChannel();
   items = new Map(); els.forEach((e) => e.remove()); els.clear(); $('#canvas').replaceChildren();
-  const { data: b, error } = await sb.from('boards').select('id,title,owner,is_public,color').eq('id', id).maybeSingle();
+  const { data: b, error } = await sb.from('boards').select('id,title,owner,is_public,color,cover').eq('id', id).maybeSingle();
   if (error || !b) {
     cur = null;
     if (!me) { note(t('board.loginToView')); try { sessionStorage.setItem('moodit-after', '#b-' + id); } catch {} location.hash = ''; showLogin(); return; }
@@ -335,9 +338,21 @@ async function addItem(type, data, w = 240) {
   const { error } = await sb.from('items').insert({ id, board_id: row.board_id, type, x: row.x, y: row.y, w, z: row.z, data });
   if (error) { items.delete(id); drawItems(); toast(t('add.err') + errText(error)); }
 }
+// Kansikuva: kuvakortin kuva tai videon esikatselukuva
+const coverOf = (d) => (d.type === 'image' ? httpsOnly(d.data?.src) : d.type === 'video' ? httpsOnly(d.data?.poster) : '');
+const COVER_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6" fill="currentColor"/></svg>';
+async function setCover(url) {
+  if (!cur) return;
+  const prev = cur.cover || null;
+  cur = { ...cur, cover: url || null };
+  drawItems();
+  const { error } = await sb.from('boards').update({ cover: url || null }).eq('id', cur.id);
+  if (error) { cur = { ...cur, cover: prev }; drawItems(); return toast(errText(error)); }
+  toast(url ? t('cover.set') : t('cover.removed'));
+}
 function removeItem(id) { items.delete(id); drawItems(); serial(id, () => sb.from('items').delete().eq('id', id)); }
 
-const sig = (d) => JSON.stringify([d.type, d.x, d.y, d.w, d.data, d.created_by, canEdit, names[d.created_by] || '']);
+const sig = (d) => JSON.stringify([d.type, d.x, d.y, d.w, d.data, d.created_by, canEdit, names[d.created_by] || '', coverOf(d) && coverOf(d) === cur?.cover]);
 function drawItems() {
   const cv = $('#canvas');
   for (const [id, el] of els) if (!items.has(id)) { el.remove(); els.delete(id); }
@@ -362,6 +377,14 @@ function itemEl(d) {
   if (canEdit) {
     const bar = h('div', { class: 'bar' });
     if (d.type === 'note') bar.append(h('button', { title: t('item.color'), 'aria-label': t('item.color'), onclick: (e) => { e.stopPropagation(); const i = (NOTE.indexOf(D.bg) + 1) % NOTE.length; save(id, { bg: NOTE[i] }); drawItems(); } }, h('span', { class: 'swatch' })));
+    const cv = coverOf(d);
+    if (cv) {
+      const on = cur?.cover === cv;
+      const cb = h('button', { class: on ? 'on' : null, title: on ? t('item.uncover') : t('item.cover'), 'aria-label': on ? t('item.uncover') : t('item.cover'), 'aria-pressed': on ? 'true' : 'false',
+        onclick: (e) => { e.stopPropagation(); setCover(on ? null : cv); } });
+      cb.innerHTML = COVER_ICON;
+      bar.append(cb);
+    }
     bar.append(h('button', { title: t('item.front'), 'aria-label': t('item.front'), onclick: (e) => { e.stopPropagation(); save(id, { z: Date.now() }); drawItems(); } }, '↑'));
     bar.append(h('button', { title: t('item.delete'), 'aria-label': t('item.delete'), onclick: (e) => { e.stopPropagation(); removeItem(id); } }, '✕'));
     el.append(bar);
