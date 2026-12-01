@@ -16,8 +16,10 @@
 <body>
 <header class="top">
   <a class="logo" href="#" id="home-link"><img src="favicon.svg" width="30" height="30" alt=""><span>MOODIT</span></a>
+  <button class="iconbtn up" id="up" type="button" data-i18n-aria="top.up" aria-label="Takaisin ylempään tauluun" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span id="up-title"></span></button>
   <input class="crumb" id="title" data-i18n-aria="top.boardName" aria-label="Taulun nimi" maxlength="120" hidden>
   <div class="sp"></div>
+  <button class="btn ghost" id="present" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg><span data-i18n="top.present">Esitä</span></button>
   <button class="btn" id="share" data-i18n="top.share" hidden>Jaa</button>
   <button class="btn pri" id="new-board" data-i18n="top.new" hidden>+ Uusi taulu</button>
   <button class="btn ghost" id="login-btn" data-i18n="top.login" hidden>Kirjaudu</button>
@@ -80,6 +82,9 @@
     <button data-add="image"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></svg><span data-i18n="tools.image">Kuva</span></button>
     <button data-add="color"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h8"/></svg><span data-i18n="tools.color">Väri</span></button>
     <button data-add="link"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg><span data-i18n="tools.link">Linkki</span></button>
+    <button data-add="draw"><svg viewBox="0 0 24 24"><path d="M4 20c3-1 4-4 7-4s3 3 6 2 3-5 3-5"/><path d="m14 4 4 4-8 8H6v-4z"/></svg><span data-i18n="tools.draw">Piirrä</span></button>
+    <button data-add="arrow"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M10 5h9v9"/></svg><span data-i18n="tools.arrow">Nuoli</span></button>
+    <button data-add="board"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1.5"/></svg><span data-i18n="tools.board">Taulu</span></button>
     <button data-add="todo"><svg viewBox="0 0 24 24"><path d="m4 7 2 2 3-3M4 15l2 2 3-3M13 8h7M13 16h7"/></svg><span data-i18n="tools.todo">Lista</span></button>
   </nav>
   <input type="file" id="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple hidden>
