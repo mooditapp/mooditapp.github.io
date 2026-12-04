@@ -30,7 +30,7 @@ const ICON = (d) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"
 const DRAW_COLS = ['#141414', '#ff5a36', '#2b59ff', '#1f9d6b', '#e8b10e', '#ffffff'];
 const DRAW_SIZES = [3, 7, 14];
 
-const show = (id) => { for (const v of ['setup', 'login', 'home', 'board']) $('#' + v).hidden = v !== id; };
+const show = (id) => { for (const v of ['setup', 'login', 'home', 'board', 'week']) $('#' + v).hidden = v !== id; };
 function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2800); }
 function note(m) { const n = $('#note'); n.textContent = m || ''; n.hidden = !m; }
 // Palvelimen ja tietokannan virheet käännetään käyttäjän kielelle.
@@ -139,7 +139,7 @@ $('#login-btn').addEventListener('click', () => { try { sessionStorage.setItem('
 
 function showLogin() {
   show('login');
-  $('#new-board').hidden = true; $('#share').hidden = true; $('#title').hidden = true; $('#me').hidden = true;
+  $('#new-board').hidden = true; $('#share').hidden = true; $('#title').hidden = true; $('#me').hidden = true; $('#week-btn').hidden = true; $('#boards-btn').hidden = true;
   $('#login-btn').hidden = true;
 }
 
@@ -257,7 +257,7 @@ function setBoardChrome() {
   $('#up').hidden = !cur?.parent;
   $('#up-title').textContent = parentTitle;
   $('#share').hidden = !me || !canEdit && !isOwner;
-  $('#new-board').hidden = true;
+  $('#new-board').hidden = true; $('#week-btn').hidden = true; $('#boards-btn').hidden = true;
   $('#login-btn').hidden = !!me;
   if (!me) note(cur?.is_public ? t('board.publicView') : '');
   else if (!canEdit) note(t('board.viewOnly'));
@@ -899,6 +899,142 @@ addEventListener('keydown', (e) => {
 });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && showEl) closeShow(); });
 
+/* ---------- oma viikkosuunnitelma ---------- */
+let weekStart = null, tasks = [], chTasks = null, dragTask = null;
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fromYmd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const mondayOf = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+const isoWeek = (d) => { const x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); x.setUTCDate(x.getUTCDate() + 4 - (x.getUTCDay() || 7)); return Math.ceil(((x - Date.UTC(x.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
+const locale = () => ((window.MOODIT_I18N && window.MOODIT_I18N.lang) === 'en' ? 'en-GB' : 'fi-FI');
+const weekDays = () => Array.from({ length: 7 }, (_, i) => ymd(addDays(weekStart, i)));
+async function openWeek(start) {
+  weekStart = mondayOf(start ? fromYmd(start) : new Date());
+  show('week'); note('');
+  $('#new-board').hidden = true; $('#week-btn').hidden = true; $('#boards-btn').hidden = false; $('#me').hidden = false; $('#login-btn').hidden = true;
+  document.title = t('week.title', isoWeek(weekStart)) + ' – MOODIT';
+  renderWeek();
+  await loadTasks();
+  if (matchMedia('(max-width:760px)').matches) $('.wday.today')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+async function loadTasks() {
+  const days = weekDays();
+  const { data, error } = await sb.from('tasks').select('id,day,text,done,pos').gte('day', days[0]).lte('day', days[6]).order('pos');
+  if (error) return toast(errText(error));
+  if (weekStart && ymd(weekStart) === days[0]) { tasks = data || []; renderWeek(); }
+}
+function subscribeTasks() {
+  if (chTasks || !me) return;
+  let tm = 0;
+  chTasks = sb.channel('tasks-' + me)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: 'owner=eq.' + me }, () => {
+      if ($('#week').hidden) return;
+      clearTimeout(tm); tm = setTimeout(loadTasks, 250); // toiselta laitteelta tulleet muutokset
+    }).subscribe();
+}
+function renderWeek() {
+  if (!weekStart) return;
+  const days = weekDays(), today = ymd(new Date());
+  const L = locale();
+  $('#week-title').textContent = t('week.title', isoWeek(weekStart));
+  const end = addDays(weekStart, 6);
+  $('#week-range').textContent = `${weekStart.toLocaleDateString(L, { day: 'numeric', month: 'numeric' })} – ${end.toLocaleDateString(L, { day: 'numeric', month: 'numeric', year: 'numeric' })}`;
+  const thisWeek = days.includes(today);
+  $('#week-today').disabled = thisWeek;
+  const late = thisWeek ? tasks.filter((x) => !x.done && x.day < today) : [];
+  $('#week-carry').hidden = !late.length;
+  $('#week-carry').textContent = t('week.carry', late.length);
+  const cols = days.map((day) => {
+    const d = fromYmd(day), list = tasks.filter((x) => x.day === day).sort((a, b) => a.pos - b.pos);
+    const done = list.filter((x) => x.done).length;
+    const ul = h('ul', { class: 'wlist' }, list.map((x) => taskEl(x)));
+    const inp = h('input', { type: 'text', class: 'wadd', placeholder: t('week.addPh'), maxlength: '500', 'aria-label': t('week.addPh') + ' ' + d.toLocaleDateString(L, { weekday: 'long' }),
+      onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); const v = inp.value; inp.value = ''; addTask(day, v); } } });
+    const col = h('section', { class: 'wday' + (day === today ? ' today' : '') + (day < today ? ' past' : ''), 'data-day': day },
+      h('header', {},
+        h('b', {}, d.toLocaleDateString(L, { weekday: 'short' }).replace('.', '')),
+        h('span', {}, d.toLocaleDateString(L, { day: 'numeric', month: 'numeric' })),
+        day === today ? h('em', {}, t('week.todayLabel')) : null,
+        list.length ? h('small', {}, `${done}/${list.length}`) : null),
+      ul, inp);
+    col.addEventListener('dragover', (e) => { if (!dragTask) return; e.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
+    col.addEventListener('drop', (e) => {
+      e.preventDefault(); col.classList.remove('over');
+      if (!dragTask) return;
+      const before = e.target.closest('li.task');
+      moveTask(dragTask, day, before && before.dataset.id !== dragTask ? before.dataset.id : null);
+      dragTask = null;
+    });
+    return col;
+  });
+  // säilytetään kirjoitettava teksti ja kohdistus uudelleenpiirrossa
+  const act = document.activeElement, keep = act && act.classList.contains('wadd') ? { day: act.closest('.wday')?.dataset.day, v: act.value } : null;
+  $('#wgrid').replaceChildren(...cols);
+  if (keep) { const i = $(`.wday[data-day="${keep.day}"] .wadd`); if (i) { i.value = keep.v; i.focus(); } }
+}
+function taskEl(x) {
+  const txt = h('span', { class: 'wtext' }, String(x.text));
+  const li = h('li', { class: 'task' + (x.done ? ' done' : ''), draggable: 'true', 'data-id': x.id },
+    h('button', { type: 'button', class: 'wchk', role: 'checkbox', 'aria-checked': x.done ? 'true' : 'false', 'aria-label': x.done ? t('week.undo') : t('week.done'), onclick: () => updateTask(x.id, { done: !x.done }) }),
+    txt,
+    h('button', { type: 'button', class: 'wdel', 'aria-label': t('week.del'), title: t('week.del'), onclick: () => deleteTask(x.id) }, '✕'));
+  txt.addEventListener('dblclick', () => {
+    li.draggable = false; txt.contentEditable = 'plaintext-only'; txt.focus();
+    const r = document.createRange(); r.selectNodeContents(txt); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  });
+  txt.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); txt.blur(); } if (e.key === 'Escape') { txt.textContent = x.text; txt.blur(); } });
+  txt.addEventListener('blur', () => {
+    if (txt.contentEditable !== 'plaintext-only') return;
+    txt.contentEditable = 'false'; li.draggable = true;
+    const v = txt.textContent.trim().slice(0, 500);
+    if (!v) deleteTask(x.id); else if (v !== x.text) updateTask(x.id, { text: v });
+  });
+  li.addEventListener('dragstart', (e) => { dragTask = x.id; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', x.text); });
+  li.addEventListener('dragend', () => { li.classList.remove('dragging'); dragTask = null; document.querySelectorAll('.wday.over').forEach((c) => c.classList.remove('over')); });
+  return li;
+}
+async function addTask(day, text) {
+  text = String(text || '').trim().slice(0, 500);
+  if (!text) return;
+  const pos = Math.max(0, ...tasks.filter((x) => x.day === day).map((x) => x.pos)) + 1;
+  const row = { id: crypto.randomUUID(), day, text, done: false, pos };
+  tasks.push(row); renderWeek();
+  const { error } = await sb.from('tasks').insert(row);
+  if (error) { tasks = tasks.filter((x) => x.id !== row.id); renderWeek(); toast(errText(error)); }
+}
+async function updateTask(id, patch) {
+  const x = tasks.find((y) => y.id === id); if (!x) return;
+  const prev = { ...x }; Object.assign(x, patch); renderWeek();
+  const { error } = await sb.from('tasks').update(patch).eq('id', id);
+  if (error) { Object.assign(x, prev); renderWeek(); toast(errText(error)); }
+}
+async function deleteTask(id) {
+  const prev = tasks; tasks = tasks.filter((x) => x.id !== id); renderWeek();
+  const { error } = await sb.from('tasks').delete().eq('id', id);
+  if (error) { tasks = prev; renderWeek(); toast(errText(error)); }
+}
+function moveTask(id, day, beforeId) {
+  const list = tasks.filter((x) => x.day === day && x.id !== id).sort((a, b) => a.pos - b.pos);
+  let pos;
+  const i = beforeId ? list.findIndex((x) => x.id === beforeId) : -1;
+  if (i < 0) pos = (list.length ? list[list.length - 1].pos : 0) + 1;
+  else pos = i === 0 ? list[0].pos - 1 : (list[i - 1].pos + list[i].pos) / 2;
+  updateTask(id, { day, pos });
+}
+$('#week-btn').addEventListener('click', () => { location.hash = 'week'; });
+$('#boards-btn').addEventListener('click', () => { location.hash = ''; });
+$('#week-prev').addEventListener('click', () => { location.hash = 'week-' + ymd(addDays(weekStart, -7)); });
+$('#week-next').addEventListener('click', () => { location.hash = 'week-' + ymd(addDays(weekStart, 7)); });
+$('#week-today').addEventListener('click', () => { location.hash = 'week'; });
+$('#week-carry').addEventListener('click', async () => {
+  const today = ymd(new Date());
+  const late = tasks.filter((x) => !x.done && x.day < today);
+  let pos = Math.max(0, ...tasks.filter((x) => x.day === today).map((x) => x.pos));
+  for (const x of late) await updateTask(x.id, { day: today, pos: ++pos });
+  toast(t('week.carried', late.length));
+});
+
 /* ---------- reititys ---------- */
 async function route() {
   const hash = location.hash;
@@ -916,9 +1052,15 @@ async function route() {
   if (bm && UUID.test(bm[1])) { if (cur?.id !== bm[1]) await openBoard(bm[1]); return; }
   closeBoardChannel(); stopConnect(); closeShow(); cur = null; canEdit = false; isOwner = false;
   $('#title').hidden = true; $('#share').hidden = true; $('#tools').hidden = true; $('#present').hidden = true; $('#up').hidden = true; document.title = 'MOODIT';
+  const wk = hash.match(/^#week(?:-(\d{4}-\d{2}-\d{2}))?$/);
+  if (wk) {
+    if (!me) { try { sessionStorage.setItem('moodit-after', hash); } catch {} showLogin(); return; }
+    await openWeek(wk[1] && !isNaN(fromYmd(wk[1])) ? wk[1] : null); return;
+  }
+  weekStart = null;
   if (!me) { showLogin(); return; }
   note('');
-  show('home'); $('#new-board').hidden = false; $('#me').hidden = false; $('#login-btn').hidden = true;
+  show('home'); $('#new-board').hidden = false; $('#week-btn').hidden = false; $('#boards-btn').hidden = true; $('#me').hidden = false; $('#login-btn').hidden = true;
   renderHome();
 }
 addEventListener('hashchange', route);
@@ -936,10 +1078,11 @@ async function onSession(session) {
     if (/access_token=/.test(location.hash)) history.replaceState(null, '', location.pathname);
     let after = ''; try { after = sessionStorage.getItem('moodit-after') || ''; sessionStorage.removeItem('moodit-after'); } catch {}
     await loadBoards();
-    subscribeList();
+    subscribeList(); subscribeTasks();
     if (after && after !== location.hash) { location.hash = after; return; }
   } else {
     boards = []; if (chList) { sb.removeChannel(chList); chList = null; }
+    tasks = []; if (chTasks) { sb.removeChannel(chTasks); chTasks = null; }
     $('#me').hidden = true;
   }
   cur = null;

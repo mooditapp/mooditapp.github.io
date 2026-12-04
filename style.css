@@ -204,3 +204,44 @@ body.connecting .it:hover,.it.pick{outline:3px dashed var(--acc);outline-offset:
 .show .sclose{color:#fff;border:1.5px solid rgb(255 255 255/.3);border-radius:10px;padding:6px 12px;font-weight:700}
 @media(max-width:600px){#present span{display:none}.iconbtn.up span{display:none}.show{padding:16px 8px}.show .snav{width:40px;height:40px;font-size:26px}}
 .it.barin .bar{top:6px;right:6px;z-index:3}
+
+/* ---------- v4: viikkosuunnitelma ---------- */
+#week-btn svg,#boards-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#week-btn,#boards-btn{display:inline-flex;align-items:center;gap:6px}
+#week-btn[hidden],#boards-btn[hidden]{display:none}
+.week{max-width:1500px;margin:0 auto;padding:clamp(18px,3vw,36px) max(3vw,14px) 60px}
+.whead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.whead h1{font:800 clamp(30px,4.5vw,46px)/1 Syne,sans-serif;letter-spacing:-.02em;margin:0 0 4px}
+.whead p{margin:0}
+.wnav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wnav .iconbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#week-today:disabled{opacity:.45;cursor:default}
+#week-carry{border-color:var(--acc);color:var(--acc-text)}
+.wgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.wday{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;min-height:260px;transition:outline-color .15s}
+.wday.today{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.wday.past{opacity:.82}
+.wday.over{outline:2px dashed var(--acc);outline-offset:2px}
+.wday header{display:flex;align-items:baseline;gap:6px;padding:2px 2px 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.wday header b{font:700 15px/1 Syne,sans-serif;text-transform:capitalize}
+.wday header span{color:var(--mute);font-size:13px}
+.wday header em{font-style:normal;font-size:11px;font-weight:700;background:var(--acc);color:var(--acc-ink);border-radius:999px;padding:2px 7px}
+.wday header small{margin-left:auto;color:var(--mute);font-size:12px}
+.wlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;flex:1}
+.task{display:flex;align-items:flex-start;gap:7px;padding:6px 4px;border-radius:8px;cursor:grab;font-size:14px;line-height:1.35}
+.task:hover{background:rgb(127 127 127/.1)}
+.task.dragging{opacity:.4}
+.wchk{flex:none;width:18px;height:18px;margin-top:1px;border-radius:6px;border:2px solid var(--mute);display:grid;place-items:center;cursor:pointer}
+.task.done .wchk{background:var(--acc);border-color:var(--acc)}
+.task.done .wchk::after{content:"";width:5px;height:9px;border:solid var(--acc-ink);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.wtext{flex:1;min-width:0;overflow-wrap:anywhere;outline:none;cursor:text}
+.wtext[contenteditable=plaintext-only]{background:var(--bg);box-shadow:0 0 0 2px var(--acc);border-radius:4px;padding:0 3px;cursor:text}
+.task.done .wtext{text-decoration:line-through;color:var(--mute)}
+.wdel{flex:none;opacity:0;color:var(--mute);font-size:12px;width:20px;height:20px;border-radius:6px}
+.task:hover .wdel,.wdel:focus-visible{opacity:1}
+.wdel:hover{background:rgb(127 127 127/.2);color:var(--ink)}
+.wadd{margin-top:6px;width:100%;border:1px dashed var(--line);background:transparent;border-radius:8px;padding:7px 8px;font:inherit;font-size:14px;color:var(--ink)}
+.wadd:focus{outline:none;border-style:solid;border-color:var(--acc);background:var(--bg)}
+.week>.fine{text-align:center}
+@media(max-width:1100px){.wgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){.wgrid{grid-template-columns:1fr}.wday{min-height:0}.wdel{opacity:1}#week-btn span,#boards-btn span{display:none}.wnav{width:100%}#week-carry{order:9;width:100%}#week-today{flex:1}.wday.today{scroll-margin-top:76px}}

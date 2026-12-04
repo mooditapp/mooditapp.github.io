@@ -21,6 +21,8 @@
   <div class="sp"></div>
   <button class="btn ghost" id="present" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg><span data-i18n="top.present">Esitä</span></button>
   <button class="btn" id="share" data-i18n="top.share" hidden>Jaa</button>
+  <button class="btn ghost" id="week-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span data-i18n="top.week">Viikko</span></button>
+  <button class="btn ghost" id="boards-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span data-i18n="top.boards">Taulut</span></button>
   <button class="btn pri" id="new-board" data-i18n="top.new" hidden>+ Uusi taulu</button>
   <button class="btn ghost" id="login-btn" data-i18n="top.login" hidden>Kirjaudu</button>
   <button class="iconbtn" id="theme-btn" type="button" aria-label="Teema"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="i-auto"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></g><g class="i-dark"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></g><g class="i-light"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button>
@@ -72,6 +74,20 @@
 <main class="home" id="home" hidden>
   <h1 data-i18n="home.title">Taulusi</h1>
   <div class="grid" id="grid"></div>
+</main>
+
+<main class="week" id="week" hidden>
+  <div class="whead">
+    <div><h1 id="week-title"></h1><p class="muted" id="week-range"></p></div>
+    <div class="wnav">
+      <button class="btn ghost" id="week-carry" hidden></button>
+      <button class="iconbtn" id="week-prev" type="button" data-i18n-aria="week.prev" aria-label="Edellinen viikko"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="btn" id="week-today" type="button" data-i18n="week.today">Tämä viikko</button>
+      <button class="iconbtn" id="week-next" type="button" data-i18n-aria="week.next" aria-label="Seuraava viikko"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </div>
+  <div class="wgrid" id="wgrid"></div>
+  <p class="fine" data-i18n="week.private">Vain sinä näet nämä tehtävät.</p>
 </main>
 
 <section id="board" hidden>
