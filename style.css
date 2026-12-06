@@ -251,3 +251,14 @@ body.connecting .it:hover,.it.pick{outline:3px dashed var(--acc);outline-offset:
 .it.n-board.drop-into .bfoot b::after{content:" ↓";color:var(--acc-text)}
 .it.drag.into{opacity:.55;transform:scale(.85);transition:transform .12s,opacity .12s}
 #up.drop-into{background:var(--acc);color:var(--acc-ink);box-shadow:0 0 0 3px var(--acc)}
+
+/* ---------- v6: videot: Toista-nappi ja koko näyttö ---------- */
+.vbox button.play{pointer-events:auto;cursor:pointer;border:0;transition:opacity .15s,transform .15s}
+.vbox button.play:hover{transform:scale(1.08)}
+.vbox.on button.play{opacity:0}
+.vbox.on:hover button.play,.vbox.on button.play:focus-visible{opacity:.9}
+.vbox.on button.play::after{left:20px;top:18px;width:5px;height:20px;border:0;background:#141414;box-shadow:11px 0 0 #141414}
+.vctl{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+.vctl .snd{position:static}
+.vfs{min-height:32px;width:34px;border-radius:8px;background:rgb(20 20 20/.78);color:#fff;display:grid;place-items:center}
+.vbox video:fullscreen{object-fit:contain;background:#000}

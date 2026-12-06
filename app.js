@@ -470,9 +470,27 @@ function itemEl(d) {
     const s = httpsOnly(D.src), ps = httpsOnly(D.poster), u = httpsOnly(D.url);
     const box = h('div', { class: 'vbox' });
     if (s) {
-      const v = h('video', { src: s, poster: ps || null, loop: true, autoplay: true, playsinline: true, preload: 'metadata' }); v.muted = true;
-      box.append(v, h('button', { class: 'snd', type: 'button', 'aria-label': t('item.soundAria'), onpointerdown: (e) => e.stopPropagation(),
-        onclick: (e) => { e.stopPropagation(); v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); e.currentTarget.textContent = v.muted ? t('item.sound') : t('item.mute'); } }, t('item.sound')));
+      // ei automaattista toistoa: Toista-nappi, ääni ja koko näyttö
+      const v = h('video', { src: ps ? s : s + '#t=0.1', poster: ps || null, loop: true, playsinline: true, preload: 'metadata' }); v.muted = true;
+      const stop = (e) => e.stopPropagation();
+      const pb = h('button', { class: 'play', type: 'button', 'aria-label': t('item.play'), title: t('item.play'), onpointerdown: stop,
+        onclick: (e) => { e.stopPropagation(); if (v.paused) v.play().catch(() => {}); else v.pause(); } });
+      const syncPlay = () => { box.classList.toggle('on', !v.paused); pb.setAttribute('aria-label', v.paused ? t('item.play') : t('item.pause')); pb.title = pb.getAttribute('aria-label'); };
+      v.addEventListener('play', syncPlay); v.addEventListener('pause', syncPlay);
+      const snd = h('button', { class: 'snd', type: 'button', 'aria-label': t('item.soundAria'), onpointerdown: stop,
+        onclick: (e) => { e.stopPropagation(); v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); snd.textContent = v.muted ? t('item.sound') : t('item.mute'); } }, t('item.sound'));
+      const fs = h('button', { class: 'vfs', type: 'button', 'aria-label': t('item.fullscreen'), title: t('item.fullscreen'), onpointerdown: stop,
+        onclick: (e) => {
+          e.stopPropagation();
+          const go = v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen;
+          if (!go) return;
+          v.controls = true; v.muted = false; snd.textContent = t('item.mute');
+          Promise.resolve(go.call(v)).then(() => v.play().catch(() => {})).catch(() => { v.controls = false; });
+        } });
+      fs.innerHTML = ICON('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>');
+      const fsOff = () => { if (document.fullscreenElement !== v) { v.controls = false; v.muted = true; snd.textContent = t('item.sound'); } };
+      v.addEventListener('fullscreenchange', fsOff); v.addEventListener('webkitendfullscreen', fsOff);
+      box.append(v, pb, h('div', { class: 'vctl' }, snd, fs));
     } else box.append(ps ? h('img', { src: ps, alt: '', draggable: 'false', loading: 'lazy' }) : h('div', { class: 'vph' }), h('span', { class: 'play' }));
     el.append(box);
     if (u) { let host = ''; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch {} el.append(h('a', { class: 'vsrc', href: u, target: '_blank', rel: 'noopener', onpointerdown: (e) => e.stopPropagation() }, (s ? t('item.source') : t('item.watch')) + host)); }
