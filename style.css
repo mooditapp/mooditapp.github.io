@@ -245,3 +245,9 @@ body.connecting .it:hover,.it.pick{outline:3px dashed var(--acc);outline-offset:
 .week>.fine{text-align:center}
 @media(max-width:1100px){.wgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.wgrid{grid-template-columns:1fr}.wday{min-height:0}.wdel{opacity:1}#week-btn span,#boards-btn span{display:none}.wnav{width:100%}#week-carry{order:9;width:100%}#week-today{flex:1}.wday.today{scroll-margin-top:76px}}
+
+/* ---------- v5: raahaus alitauluun ---------- */
+.it.n-board.drop-into{outline:3px solid var(--acc);outline-offset:5px;transform:scale(1.04);transition:transform .12s}
+.it.n-board.drop-into .bfoot b::after{content:" ↓";color:var(--acc-text)}
+.it.drag.into{opacity:.55;transform:scale(.85);transition:transform .12s,opacity .12s}
+#up.drop-into{background:var(--acc);color:var(--acc-ink);box-shadow:0 0 0 3px var(--acc)}
