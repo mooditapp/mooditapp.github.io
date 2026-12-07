@@ -542,24 +542,27 @@ function itemEl(d) {
 function drag(e, id, el) {
   if (e.button !== 0 || connectFrom !== null || el.classList.contains('drawing') || e.target.isContentEditable || e.target.closest('.bar,input,a,.rs,button,.dtools')) return;
   const sx = e.clientX, sy = e.clientY, ox = el.offsetLeft, oy = el.offsetTop; let moved = false;
-  el.setPointerCapture(e.pointerId); busy.add(id);
+  // osoitin kaapataan vasta kun korttia oikeasti liikutetaan: muuten kaksoisklikkaus
+  // (kuvatekstin ja lapun muokkaus) ohjautuisi kortille eikä tekstiin
+  const pid = e.pointerId; busy.add(id);
   const movable = !['board', 'arrow'].includes(items.get(id)?.type);
   let tg = null;
   const mv = (ev) => {
     const dx = ev.clientX - sx, dy = ev.clientY - sy;
     if (!moved && Math.hypot(dx, dy) < 4) return;
+    if (!moved) { try { el.setPointerCapture(pid); } catch {} }
     moved = true; el.classList.add('drag');
     el.style.left = Math.max(0, Math.min(3100, ox + dx)) + 'px'; el.style.top = Math.max(0, Math.min(2300, oy + dy)) + 'px';
     if (movable) { tg = dropTargetAt(ev.clientX, ev.clientY, el); markDrop(tg); el.classList.toggle('into', !!tg); }
     drawArrows();
   };
   const up = (ev) => {
-    el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     el.classList.remove('drag', 'into'); busy.delete(id); markDrop(null);
     if (moved && tg && ev.type === 'pointerup') { moveItem(id, tg); return; }
     if (moved) { save(id, { x: el.offsetLeft, y: el.offsetTop, z: Date.now() }); el._js = sig(items.get(id)); drawItems(); }
   };
-  el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
 function resize(e, id, el) {
   e.stopPropagation(); e.preventDefault();
