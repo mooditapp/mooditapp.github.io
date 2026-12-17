@@ -357,18 +357,76 @@ function save(id, patch) {
   items.set(id, next);
   return serial(id, () => sb.from('items').update(upd).eq('id', id));
 }
-function spot() { const w = $('#wrap'); const sx = Math.min(260, w.clientWidth / 3), sy = Math.min(160, w.clientHeight / 4); return { x: Math.max(10, Math.round(w.scrollLeft + w.clientWidth / 2 - 130 + (Math.random() * 2 - 1) * sx)), y: Math.max(10, Math.round(w.scrollTop + w.clientHeight / 2 - 160 + (Math.random() * 2 - 1) * sy)) }; }
+/* ---------- sijoittelu: vapaa paikka ja kasvava taulu ---------- */
+const CAN = { minW: 3200, minH: 2400, max: 19500, gap: 18 };
+// arvioitu korkeus kortille, jota ei ole vielä piirretty
+const estH = (d) => { const w = +d.w || 240; return ({ image: w * 1.1 + 40, video: w * 0.6 + 50, note: 170, color: w * 0.75 + 50, palette: 170, link: 110, todo: 200, draw: w * 0.67 + 20, board: w * 0.75 + 60 })[d.type] ?? 200; };
+const rectOf = (d) => { const el = els.get(d.id); return { x: +d.x || 0, y: +d.y || 0, w: (el && el.offsetWidth) || +d.w || 240, h: (el && el.offsetHeight) || estH(d) }; };
+// lähin vapaa kohta (px, py):stä, kun tiedetään muiden korttien laatikot
+function freeIn(rects, w, h, px, py) {
+  const g = CAN.gap;
+  const hit = (x, y) => rects.some((r) => x < r.x + r.w + g && x + w + g > r.x && y < r.y + r.h + g && y + h + g > r.y);
+  px = Math.max(10, Math.round(px)); py = Math.max(10, Math.round(py));
+  if (!hit(px, py)) return { x: px, y: py };
+  for (let ring = 1; ring < 120; ring++) {
+    const c = [];
+    for (let k = -ring; k <= ring; k++) c.push([px + k * 40, py - ring * 40], [px + k * 40, py + ring * 40], [px - ring * 40, py + k * 40], [px + ring * 40, py + k * 40]);
+    c.sort((a, b) => Math.hypot(a[0] - px, a[1] - py) - Math.hypot(b[0] - px, b[1] - py));
+    for (const [x, y] of c) if (x >= 10 && y >= 10 && x <= CAN.max && y <= CAN.max && !hit(x, y)) return { x, y };
+  }
+  return { x: px, y: py };
+}
+const boardRects = (skip) => [...items.values()].filter((d) => d.type !== 'arrow' && d.id !== skip).map(rectOf);
+function spot(w = 240, type = 'note') {
+  const wr = $('#wrap'), h = estH({ type, w });
+  // näkyvän alueen keskeltä, kuitenkin niin että kortti mahtuu alapalkin yläpuolelle
+  return freeIn(boardRects(), w, h, wr.scrollLeft + wr.clientWidth / 2 - w / 2, wr.scrollTop + Math.max(40, Math.min(wr.clientHeight / 2 - h / 2, wr.clientHeight - h - 120)));
+}
+// taulu kasvaa korttien mukana (marginaali oikealle ja alas)
+function fitCanvas(extraX = 0, extraY = 0) {
+  let mx = 0, my = 0;
+  for (const d of items.values()) { if (d.type === 'arrow') continue; const r = rectOf(d); mx = Math.max(mx, r.x + r.w); my = Math.max(my, r.y + r.h); }
+  const W = Math.min(CAN.max + 500, Math.max(CAN.minW, mx + 1400, extraX + 1400)), H = Math.min(CAN.max + 500, Math.max(CAN.minH, my + 1000, extraY + 1000));
+  const cv = $('#canvas');
+  if (cv.offsetWidth !== W) cv.style.width = W + 'px';
+  if (cv.offsetHeight !== H) cv.style.height = H + 'px';
+  const ar = cv.querySelector('svg.arrows'); if (ar) { ar.setAttribute('width', W); ar.setAttribute('height', H); }
+}
+async function childSpot(boardId, w, type) {
+  const { data } = await sb.from('items').select('x,y,w,type').eq('board_id', boardId);
+  const rs = (data || []).filter((d) => d.type !== 'arrow').map((d) => ({ x: +d.x || 0, y: +d.y || 0, w: +d.w || 240, h: estH(d) }));
+  return freeIn(rs, w, estH({ type, w }), 80, 80);
+}
+// päällekkäiset kortit erilleen; muut pysyvät paikallaan
+function tidy() {
+  if (!canEdit) return;
+  const list = [...items.values()].filter((d) => d.type !== 'arrow').sort((a, b) => (a.z || 0) - (b.z || 0));
+  const over = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  // ensin pidetään paikallaan kaikki, jotka eivät ole minkään alempana olevan päällä
+  const placed = [], move = [];
+  for (const d of list) { const r = rectOf(d); if (placed.some((p) => over(r, p))) move.push([d, r]); else placed.push(r); }
+  for (const [d, r] of move) {
+    const p = freeIn(placed, r.w, r.h, r.x, r.y);
+    save(d.id, { x: p.x, y: p.y });
+    placed.push({ ...r, x: p.x, y: p.y });
+  }
+  const n = move.length;
+  drawItems();
+  toast(n ? t('tidy.done', n) : t('tidy.none'));
+}
 async function addItem(type, data, w = 240, pos = null, boardId = null) {
   if (!cur || !canEdit) return;
   const id = crypto.randomUUID();
   if (boardId && boardId !== cur.id) { // suoraan alitauluun (ei näy tällä taululla)
-    const p = pos || { x: 60 + Math.round(Math.random() * 240), y: 60 + Math.round(Math.random() * 160) };
+    const p = pos || await childSpot(boardId, w, type);
     const { error } = await sb.from('items').insert({ id, board_id: boardId, type, x: Math.round(p.x), y: Math.round(p.y), w, z: Date.now(), data });
     if (error) { toast(t('add.err') + errText(error)); return null; }
     return id;
   }
-  const row = { id, board_id: cur.id, type, ...(pos ? { x: Math.max(0, Math.min(3000, Math.round(pos.x))), y: Math.max(0, Math.min(2200, Math.round(pos.y))) } : spot()), w, z: Date.now(), data, created_by: me };
+  const at = type === 'arrow' ? { x: 0, y: 0 } : pos ? freeIn(boardRects(), w, estH({ type, w }), Math.min(CAN.max, pos.x), Math.min(CAN.max, pos.y)) : spot(w, type);
+  const row = { id, board_id: cur.id, type, ...at, w, z: Date.now(), data, created_by: me };
   items.set(id, row); drawItems();
+  if (type !== 'arrow') els.get(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); // uusi kortti näkyviin
   const { error } = await sb.from('items').insert({ id, board_id: row.board_id, type, x: row.x, y: row.y, w, z: row.z, data });
   if (error) { items.delete(id); drawItems(); toast(t('add.err') + errText(error)); return null; }
   return id;
@@ -416,6 +474,7 @@ function drawItems() {
     el.style.zIndex = i + 1; // ei siirretä elementtejä: video jatkaa toistoa
   });
   drawArrows();
+  fitCanvas();
   const hint = cv.querySelector('.hint');
   if (!items.size && !hint) cv.append(h('p', { class: 'hint' }, canEdit ? t('board.emptyEdit') : t('board.emptyView')));
   if (items.size && hint) hint.remove();
@@ -552,7 +611,9 @@ function drag(e, id, el) {
     if (!moved && Math.hypot(dx, dy) < 4) return;
     if (!moved) { try { el.setPointerCapture(pid); } catch {} }
     moved = true; el.classList.add('drag');
-    el.style.left = Math.max(0, Math.min(3100, ox + dx)) + 'px'; el.style.top = Math.max(0, Math.min(2300, oy + dy)) + 'px';
+    const nx = Math.max(0, Math.min(CAN.max, ox + dx)), ny = Math.max(0, Math.min(CAN.max, oy + dy));
+    el.style.left = nx + 'px'; el.style.top = ny + 'px';
+    fitCanvas(nx + el.offsetWidth, ny + el.offsetHeight);
     if (movable) { tg = dropTargetAt(ev.clientX, ev.clientY, el); markDrop(tg); el.classList.toggle('into', !!tg); }
     drawArrows();
   };
@@ -614,6 +675,42 @@ async function addFiles(files, boardId = null) {
   if (boardId && n) toast(t('move.done', String(children[boardId]?.title || t('untitled'))));
 }
 
+/* ---------- linkki → video (palvelinfunktio grab hakee tiedoston) ---------- */
+async function grab(body) {
+  const tok = (await sb.auth.getSession()).data.session?.access_token;
+  const r = await fetch(C.supabaseUrl + '/functions/v1/grab', { method: 'POST', headers: { 'content-type': 'application/json', apikey: C.anonKey, authorization: 'Bearer ' + (tok || C.anonKey) }, body: JSON.stringify(body) });
+  if (r.status === 413) throw Object.assign(new Error(t('file.videoBig')), { tooBig: true });
+  if (!r.ok) throw new Error(t('err.generic') + ' (' + r.status + ')');
+  return r;
+}
+async function addLink(url, boardId = null, title = '') {
+  if (!canEdit) return toast(t('file.viewOnly'));
+  let info = null;
+  if (/^https:\/\//i.test(url) && (/\/\/(?:www\.|mobile\.)?(?:twitter|x|fxtwitter|vxtwitter|fixupx)\.com\/[^/?#]+\/status/i.test(url) || /\.(mp4|webm|mov)(\?|#|$)/i.test(url))) {
+    try { info = await (await grab({ url })).json(); } catch (e) { console.warn('MOODIT grab:', e); }
+  }
+  if (info && (info.kind === 'tweet' || info.kind === 'direct')) {
+    toast(t('file.loadingVideo'));
+    try {
+      let blob = null, big = false;
+      for (const u of info.kind === 'tweet' ? info.urls : [url]) { // paras laatu, joka mahtuu 50 Mt:uun
+        try { blob = await (await grab({ fetch: u })).blob(); if (blob.size && blob.size <= MAX_VIDEO) break; blob = null; }
+        catch (e) { if (e.tooBig) big = true; else throw e; }
+      }
+      if (!blob) throw new Error(big ? t('file.videoBig') : t('err.generic'));
+      const type = /^video\/(mp4|webm|quicktime)$/.test(blob.type) ? blob.type : 'video/mp4';
+      const ext = type.endsWith('webm') ? 'webm' : type.endsWith('quicktime') ? 'mov' : 'mp4';
+      let poster = '';
+      if (info.poster) { try { poster = await upload(await (await grab({ fetch: info.poster })).blob(), 'jpg', 'image/jpeg'); } catch {} }
+      const src = await upload(blob, ext, type);
+      const ok = await addItem('video', { src, poster, url: info.kind === 'tweet' ? url.replace(/[?#].*$/, '') : '', cap: String(title || '').slice(0, 140) }, 320, null, boardId);
+      if (ok) { toast(t('link.videoSaved')); if (boardId) toast(t('move.done', String(children[boardId]?.title || t('untitled')))); }
+      return ok;
+    } catch (e) { toast(t('link.videoFail') + errText(e)); }
+  }
+  return addItem('link', { url, title: String(title || '').slice(0, 120) }, 260, null, boardId);
+}
+
 /* ---------- siirto alitauluun ja takaisin ---------- */
 // Kortin alla oleva pudotuskohde: alitaulukortti tai yläpalkin ‹-nappi (ylempään tauluun)
 function dropTargetAt(x, y, self) {
@@ -635,8 +732,8 @@ function markDrop(tg) {
 async function moveItem(id, tg) {
   const d = items.get(id); if (!d) return;
   const nid = crypto.randomUUID();
-  const { error } = await sb.from('items').insert({ id: nid, board_id: tg.board, type: d.type, w: d.w, data: d.data,
-    x: 60 + Math.round(Math.random() * 240), y: 60 + Math.round(Math.random() * 160), z: Date.now() });
+  const p = await childSpot(tg.board, +d.w || 240, d.type);
+  const { error } = await sb.from('items').insert({ id: nid, board_id: tg.board, type: d.type, w: d.w, data: d.data, x: p.x, y: p.y, z: Date.now() });
   if (error) { toast(errText(error)); const el = els.get(id); if (el) el._js = ''; drawItems(); return; }
   await removeItem(id); // poistaa alkuperäisen ja siihen liittyvät nuolet
   toast(t('move.done', tg.title));
@@ -654,12 +751,13 @@ async function tool(k) {
   } else if (k === 'link') {
     const u = h('input', { type: 'url', placeholder: 'https://…', required: true });
     const tt = h('input', { type: 'text', placeholder: t('link.titlePh'), maxlength: '120' });
-    if (await ask(t('link.title'), [u, tt], t('add'))) { let url = u.value.trim(); if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url; if (url) addItem('link', { url, title: tt.value.trim() }, 260); }
+    if (await ask(t('link.title'), [u, tt], t('add'))) { let url = u.value.trim(); if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url; if (url) addLink(url, null, tt.value.trim()); }
   } else if (k === 'todo') addItem('todo', { title: t('item.list'), list: [] }, 240);
   else if (k === 'paste') pasteDialog();
   else if (k === 'draw') { const id = await addItem('draw', { s: [] }, 360); if (id) startDraw(id); }
   else if (k === 'arrow') startConnect();
   else if (k === 'board') newSubBoard();
+  else if (k === 'tidy') tidy();
 }
 function pasteDialog() {
   const box = h('div', { class: 'pbox', contenteditable: 'true', role: 'textbox', 'aria-label': t('paste.box'), 'data-ph': t('paste.box') });
@@ -668,7 +766,7 @@ function pasteDialog() {
     const fs = [...(e.clipboardData?.files || [])].filter((f) => /^(image|video)\//.test(f.type));
     const txt = e.clipboardData?.getData('text')?.trim();
     if (fs.length) { closeDialog(); addFiles(fs); }
-    else if (txt && /^https?:\/\/\S+$/.test(txt)) { closeDialog(); addItem('link', { url: txt, title: '' }, 260); }
+    else if (txt && /^https?:\/\/\S+$/.test(txt)) { closeDialog(); addLink(txt); }
     else { box.textContent = ''; toast(t('paste.noImage')); }
   });
   box.addEventListener('beforeinput', (e) => { if (e.inputType !== 'insertFromPaste') e.preventDefault(); });
@@ -695,7 +793,7 @@ addEventListener('drop', (e) => {
   const fs = [...dt.files].filter((f) => /^(image|video)\//.test(f.type));
   if (fs.length) return addFiles(fs, tg?.board || null);
   const u = (dt.getData('text/uri-list') || dt.getData('text/plain') || '').split('\n').map((s) => s.trim()).find((s) => /^https?:\/\//.test(s));
-  if (u) addItem('link', { url: u, title: '' }, 260);
+  if (u) addLink(u, tg?.board || null);
 });
 addEventListener('paste', (e) => {
   if (!onBoard() || document.activeElement?.isContentEditable || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
@@ -703,7 +801,7 @@ addEventListener('paste', (e) => {
   if (fs.length) { e.preventDefault(); addFiles(fs); return; }
   const txt = e.clipboardData?.getData('text')?.trim();
   if (!txt) return;
-  if (/^https?:\/\/\S+$/.test(txt)) addItem('link', { url: txt, title: '' }, 260);
+  if (/^https?:\/\/\S+$/.test(txt)) addLink(txt);
   else addItem('note', { text: txt.slice(0, 2000), bg: NOTE[0] }, 240);
 });
 
@@ -854,7 +952,7 @@ function drawArrows() {
   const cv = $('#canvas');
   let svg = cv.querySelector('svg.arrows');
   if (!svg) {
-    svg = S('svg', { class: 'arrows', width: 3200, height: 2400 },
+    svg = S('svg', { class: 'arrows', width: $('#canvas').offsetWidth || 3200, height: $('#canvas').offsetHeight || 2400 },
       S('defs', {}, S('marker', { id: 'ah', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, S('path', { d: 'M0 0L10 5L0 10z', fill: 'context-stroke' }))));
     cv.prepend(svg);
   }
@@ -887,7 +985,7 @@ function showCursor(p) {
   if (!p || typeof p.u !== 'string' || p.u === me || !cur) return;
   const c = cursors[p.u];
   if (p.gone) { if (c) { c.el.remove(); clearTimeout(c.tm); delete cursors[p.u]; } return; }
-  const x = Math.max(0, Math.min(3200, +p.x || 0)), y = Math.max(0, Math.min(2400, +p.y || 0));
+  const x = Math.max(0, Math.min(CAN.max, +p.x || 0)), y = Math.max(0, Math.min(CAN.max, +p.y || 0));
   let o = c;
   if (!o) {
     const el = h('div', { class: 'cursor', style: `--c:hsl(${hue(p.u)} 80% 50%)` });

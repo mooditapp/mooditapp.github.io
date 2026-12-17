@@ -165,7 +165,7 @@ code{font-size:.92em;background:var(--table);padding:1px 5px;border-radius:5px}
 .n-draw svg.draw{display:block;width:100%;aspect-ratio:3/2;border-radius:6px}
 .n-draw.drawing{outline:3px solid var(--acc);outline-offset:3px}
 .n-draw.drawing svg.draw{cursor:crosshair;background:repeating-linear-gradient(0deg,transparent 0 19px,#f2f0ea 19px 20px)}
-.dtools{position:absolute;left:0;top:calc(100% + 8px);display:flex;align-items:center;gap:4px;padding:5px;background:var(--ink);border-radius:12px;z-index:5;box-shadow:var(--sh);white-space:nowrap}
+.dtools{position:absolute;left:0;bottom:calc(100% + 8px);display:flex;align-items:center;gap:4px;padding:5px;background:var(--ink);border-radius:12px;z-index:5;box-shadow:var(--sh);white-space:nowrap}
 .dtools .dc{width:22px;height:22px;border-radius:50%;border:2px solid rgb(127 127 127/.5)}
 .dtools .dc.on{outline:2px solid var(--bg);outline-offset:2px}
 .dtools .ds{width:28px;height:28px;border-radius:7px;display:grid;place-items:center}
@@ -262,3 +262,5 @@ body.connecting .it:hover,.it.pick{outline:3px dashed var(--acc);outline-offset:
 .vctl .snd{position:static}
 .vfs{min-height:32px;width:34px;border-radius:8px;background:rgb(20 20 20/.78);color:#fff;display:grid;place-items:center}
 .vbox video:fullscreen{object-fit:contain;background:#000}
+.it{scroll-margin:24px 24px 110px}
+.n-draw.drawing .bar{display:none}
