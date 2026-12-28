@@ -21,6 +21,34 @@ const NOTE = ['#fff3a8', '#ffd6cc', '#d4f0c4', '#cfe3ff', '#ead9ff', '#ffffff'];
 const BOARD = ['#ff5a36', '#2b59ff', '#1f9d6b', '#e8b10e', '#b048d8', '#141414'];
 const okHex = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#cccccc');
 const httpsOnly = (s) => (typeof s === 'string' && s.startsWith('https://') ? s : '');
+/* ---------- YouTube ---------- */
+// linkki → { id, start, short } tai null (watch, youtu.be, shorts, live, embed, music)
+function ytOf(url) {
+  let u; try { u = new URL(String(url || '')); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  let id = '', short = false;
+  if (host === 'youtu.be') id = u.pathname.split('/')[1] || '';
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    const m = /^\/(shorts|live|embed|v)\/([^/]+)/.exec(u.pathname);
+    if (m) { id = m[2]; short = m[1] === 'shorts'; } else if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
+  }
+  if (!/^[\w-]{11}$/.test(id)) return null;
+  const tm = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(u.searchParams.get('t') || u.searchParams.get('start') || '');
+  return { id, short, start: tm ? (+tm[1] || 0) * 3600 + (+tm[2] || 0) * 60 + (+tm[3] || 0) : 0 };
+}
+const ytPoster = (y) => `https://i.ytimg.com/vi/${y.id}/hqdefault.jpg`;
+// YouTube-kortti: videokortti ilman omaa tiedostoa tai linkkikortti, jonka osoite on YouTube-video
+const ytCard = (d) => (d.type === 'link' || (d.type === 'video' && !httpsOnly(d.data?.src)) ? ytOf(d.data?.url) : null);
+const ytFrame = (y, title) => h('iframe', { class: 'yt', title: title || 'YouTube', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin',
+  src: `https://www.youtube-nocookie.com/embed/${y.id}?autoplay=1&playsinline=1&rel=0${y.start ? '&start=' + y.start : ''}` });
+async function ytTitle(url) {
+  try {
+    const c = new AbortController(); setTimeout(() => c.abort(), 4000);
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(url), { signal: c.signal });
+    return r.ok ? String((await r.json()).title || '') : '';
+  } catch { return ''; }
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_VIDEO = 50 * 1024 * 1024;
 
@@ -360,7 +388,7 @@ function save(id, patch) {
 /* ---------- sijoittelu: vapaa paikka ja kasvava taulu ---------- */
 const CAN = { minW: 3200, minH: 2400, max: 19500, gap: 18 };
 // arvioitu korkeus kortille, jota ei ole vielä piirretty
-const estH = (d) => { const w = +d.w || 240; return ({ image: w * 1.1 + 40, video: w * 0.6 + 50, note: 170, color: w * 0.75 + 50, palette: 170, link: 110, todo: 200, draw: w * 0.67 + 20, board: w * 0.75 + 60 })[d.type] ?? 200; };
+const estH = (d) => { const w = +d.w || 240, y = ytCard(d); if (y) return w * (y.short ? 1.78 : 0.5625) + 80; return ({ image: w * 1.1 + 40, video: w * 0.6 + 50, note: 170, color: w * 0.75 + 50, palette: 170, link: 110, todo: 200, draw: w * 0.67 + 20, board: w * 0.75 + 60 })[d.type] ?? 200; };
 const rectOf = (d) => { const el = els.get(d.id); return { x: +d.x || 0, y: +d.y || 0, w: (el && el.offsetWidth) || +d.w || 240, h: (el && el.offsetHeight) || estH(d) }; };
 // lähin vapaa kohta (px, py):stä, kun tiedetään muiden korttien laatikot
 function freeIn(rects, w, h, px, py) {
@@ -377,8 +405,8 @@ function freeIn(rects, w, h, px, py) {
   return { x: px, y: py };
 }
 const boardRects = (skip) => [...items.values()].filter((d) => d.type !== 'arrow' && d.id !== skip).map(rectOf);
-function spot(w = 240, type = 'note') {
-  const wr = $('#wrap'), h = estH({ type, w });
+function spot(w = 240, type = 'note', data = null) {
+  const wr = $('#wrap'), h = estH({ type, w, data });
   // näkyvän alueen keskeltä, kuitenkin niin että kortti mahtuu alapalkin yläpuolelle
   return freeIn(boardRects(), w, h, wr.scrollLeft + wr.clientWidth / 2 - w / 2, wr.scrollTop + Math.max(40, Math.min(wr.clientHeight / 2 - h / 2, wr.clientHeight - h - 120)));
 }
@@ -392,10 +420,10 @@ function fitCanvas(extraX = 0, extraY = 0) {
   if (cv.offsetHeight !== H) cv.style.height = H + 'px';
   const ar = cv.querySelector('svg.arrows'); if (ar) { ar.setAttribute('width', W); ar.setAttribute('height', H); }
 }
-async function childSpot(boardId, w, type) {
-  const { data } = await sb.from('items').select('x,y,w,type').eq('board_id', boardId);
+async function childSpot(boardId, w, type, itemData = null) {
+  const { data } = await sb.from('items').select('x,y,w,type,data').eq('board_id', boardId);
   const rs = (data || []).filter((d) => d.type !== 'arrow').map((d) => ({ x: +d.x || 0, y: +d.y || 0, w: +d.w || 240, h: estH(d) }));
-  return freeIn(rs, w, estH({ type, w }), 80, 80);
+  return freeIn(rs, w, estH({ type, w, data: itemData }), 80, 80);
 }
 // päällekkäiset kortit erilleen; muut pysyvät paikallaan
 function tidy() {
@@ -418,12 +446,12 @@ async function addItem(type, data, w = 240, pos = null, boardId = null) {
   if (!cur || !canEdit) return;
   const id = crypto.randomUUID();
   if (boardId && boardId !== cur.id) { // suoraan alitauluun (ei näy tällä taululla)
-    const p = pos || await childSpot(boardId, w, type);
+    const p = pos || await childSpot(boardId, w, type, data);
     const { error } = await sb.from('items').insert({ id, board_id: boardId, type, x: Math.round(p.x), y: Math.round(p.y), w, z: Date.now(), data });
     if (error) { toast(t('add.err') + errText(error)); return null; }
     return id;
   }
-  const at = type === 'arrow' ? { x: 0, y: 0 } : pos ? freeIn(boardRects(), w, estH({ type, w }), Math.min(CAN.max, pos.x), Math.min(CAN.max, pos.y)) : spot(w, type);
+  const at = type === 'arrow' ? { x: 0, y: 0 } : pos ? freeIn(boardRects(), w, estH({ type, w, data }), Math.min(CAN.max, pos.x), Math.min(CAN.max, pos.y)) : spot(w, type, data);
   const row = { id, board_id: cur.id, type, ...at, w, z: Date.now(), data, created_by: me };
   items.set(id, row); drawItems();
   if (type !== 'arrow') els.get(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); // uusi kortti näkyviin
@@ -432,7 +460,7 @@ async function addItem(type, data, w = 240, pos = null, boardId = null) {
   return id;
 }
 // Kansikuva: kuvakortin kuva tai videon esikatselukuva
-const coverOf = (d) => (d.type === 'image' ? httpsOnly(d.data?.src) : d.type === 'video' ? httpsOnly(d.data?.poster) : '');
+const coverOf = (d) => (d.type === 'image' ? httpsOnly(d.data?.src) : d.type === 'video' && httpsOnly(d.data?.poster) ? d.data.poster : ytCard(d) ? ytPoster(ytCard(d)) : '');
 const COVER_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6" fill="currentColor"/></svg>';
 async function setCover(url) {
   if (!cur) return;
@@ -483,7 +511,8 @@ function drawItems() {
 function itemEl(d) {
   const id = d.id, D = d.data || {};
   const w = Math.max(120, Math.min(900, +d.w || 240));
-  const el = h('div', { class: 'it n-' + d.type + (canEdit ? ' ed' : '') + ((+d.y || 0) < 44 ? ' barin' : ''), 'data-id': id, style: `left:${+d.x || 0}px;top:${+d.y || 0}px;width:${w}px`, tabindex: '0' });
+  const yt = ytCard(d);
+  const el = h('div', { class: 'it n-' + (yt ? 'video' : d.type) + (canEdit ? ' ed' : '') + ((+d.y || 0) < 44 ? ' barin' : ''), 'data-id': id, style: `left:${+d.x || 0}px;top:${+d.y || 0}px;width:${w}px`, tabindex: '0' });
   if (canEdit) {
     const bar = h('div', { class: 'bar' });
     if (d.type === 'note') bar.append(h('button', { title: t('item.color'), 'aria-label': t('item.color'), onclick: (e) => { e.stopPropagation(); const i = (NOTE.indexOf(D.bg) + 1) % NOTE.length; save(id, { bg: NOTE[i] }); drawItems(); } }, h('span', { class: 'swatch' })));
@@ -525,6 +554,15 @@ function itemEl(d) {
   else if (d.type === 'image') {
     const s = httpsOnly(D.src);
     el.append(s ? h('img', { src: s, alt: String(D.cap || t('item.image')), draggable: 'false', loading: 'lazy' }) : h('div', { class: 'vph' }), editable('div', 'cap', D.cap, 'cap', capPh));
+  } else if (yt) {
+    // soitin ladataan YouTubesta vasta, kun Toista-nappia painetaan
+    const name = String(D.cap || D.title || ''), stop = (e) => e.stopPropagation();
+    const box = h('div', { class: 'vbox ytb' + (yt.short ? ' short' : '') });
+    box.append(h('img', { src: httpsOnly(D.poster) || ytPoster(yt), alt: name, draggable: 'false', loading: 'lazy' }),
+      h('button', { class: 'play', type: 'button', 'aria-label': t('item.play'), title: t('item.play'), onpointerdown: stop,
+        onclick: (e) => { e.stopPropagation(); box.replaceChildren(ytFrame(yt, name)); } }));
+    el.append(box, h('a', { class: 'vsrc', href: D.url, target: '_blank', rel: 'noopener', onpointerdown: stop }, t('item.watch') + 'YouTube'),
+      d.type === 'link' ? editable('div', 'cap', D.title, 'title', capPh) : editable('div', 'cap', D.cap, 'cap', capPh));
   } else if (d.type === 'video') {
     const s = httpsOnly(D.src), ps = httpsOnly(D.poster), u = httpsOnly(D.url);
     const box = h('div', { class: 'vbox' });
@@ -685,6 +723,13 @@ async function grab(body) {
 }
 async function addLink(url, boardId = null, title = '') {
   if (!canEdit) return toast(t('file.viewOnly'));
+  const yt = ytOf(url);
+  if (yt) {
+    const cap = String(title || await ytTitle(url)).slice(0, 140);
+    const ok = await addItem('video', { src: '', poster: ytPoster(yt), url: url.replace(/^http:/i, 'https:'), cap }, yt.short ? 260 : 400, null, boardId);
+    if (ok && boardId) toast(t('move.done', String(children[boardId]?.title || t('untitled'))));
+    return ok;
+  }
   let info = null;
   if (/^https:\/\//i.test(url) && (/\/\/(?:www\.|mobile\.)?(?:twitter|x|fxtwitter|vxtwitter|fixupx)\.com\/[^/?#]+\/status/i.test(url) || /\.(mp4|webm|mov)(\?|#|$)/i.test(url))) {
     try { info = await (await grab({ url })).json(); } catch (e) { console.warn('MOODIT grab:', e); }
@@ -732,7 +777,7 @@ function markDrop(tg) {
 async function moveItem(id, tg) {
   const d = items.get(id); if (!d) return;
   const nid = crypto.randomUUID();
-  const p = await childSpot(tg.board, +d.w || 240, d.type);
+  const p = await childSpot(tg.board, +d.w || 240, d.type, d.data);
   const { error } = await sb.from('items').insert({ id: nid, board_id: tg.board, type: d.type, w: d.w, data: d.data, x: p.x, y: p.y, z: Date.now() });
   if (error) { toast(errText(error)); const el = els.get(id); if (el) el._js = ''; drawItems(); return; }
   await removeItem(id); // poistaa alkuperäisen ja siihen liittyvät nuolet
@@ -1014,6 +1059,8 @@ let showEl = null, showIdx = 0, slides = [];
 function slideOf(d) {
   const D = d.data || {};
   if (d.type === 'image' && httpsOnly(D.src)) return [h('img', { src: D.src, alt: String(D.cap || '') }), D.cap];
+  const yt = ytCard(d);
+  if (yt) return [h('div', { class: 'syt' + (yt.short ? ' short' : '') }, ytFrame(yt, String(D.cap || D.title || ''))), D.cap || D.title];
   if (d.type === 'video' && (httpsOnly(D.src) || httpsOnly(D.poster))) {
     if (httpsOnly(D.src)) { const v = h('video', { src: D.src, poster: httpsOnly(D.poster) || null, controls: true, autoplay: true, loop: true, playsinline: true }); return [v, D.cap]; }
     return [h('img', { src: D.poster, alt: '' }), D.cap];
